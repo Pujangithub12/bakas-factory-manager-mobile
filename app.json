@@ -37,7 +37,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Bakas Factory Manager records where you are when you sign in or make an entry, such as a gate check-in. It is never tracked in the background.",
+          "locationWhenInUsePermission": "Bakas Factory Manager records where you are when you sign in. It is not recorded at any other time.",
           "isAndroidBackgroundLocationEnabled": false
         }
       ]
