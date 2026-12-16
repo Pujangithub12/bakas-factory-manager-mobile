@@ -88,7 +88,7 @@ export default function LogSheet() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScreenHeader title="Log sheet" subtitle={`${name} · ${w ? `${w.shift.name} shift` : "Off-shift"}`} initials={initialsOf(name)} onAvatar={() => nav.navigate("Me")} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
-        {machines.length === 0 ? <Empty text="You are not set up on any machine yet. The supervisor ticks your machines." /> : (
+        {machines.length === 0 ? <Empty text="You are not set up on any machine yet. The engineer ticks your machines." /> : (
           <>
             <MachineSwitch />
             <GateBanner />

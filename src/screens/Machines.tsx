@@ -75,7 +75,7 @@ export default function MyMachines() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }} keyboardShouldPersistTaps="handled">
         <MachineSwitch />
         <GateBanner />
-        {current ? <MachineBody machineId={current.id} /> : <Empty text="You are not set up on any machine yet. The supervisor ticks your machines." />}
+        {current ? <MachineBody machineId={current.id} /> : <Empty text="You are not set up on any machine yet. The engineer ticks your machines." />}
       </ScrollView>
     </View>
   );
@@ -224,7 +224,7 @@ export function MachineBody({ machineId }: { machineId: string }) {
         {!st.run ? (
           <View style={{ marginTop: 8, gap: 6 }}>
             <Btn title="Start machine" disabled={!allowed || !!blocking || !here} onPress={() => { setStartKey((k) => k + 1); setPanel("start"); }} />
-            {!allowed ? <Sub>You may not run this machine. Ask the supervisor to tick it for you.</Sub> : blocking ? <Sub style={{ color: C.red }}>Maintenance must mark it fixed first.</Sub> : null}
+            {!allowed ? <Sub>You may not run this machine. Ask the engineer to tick it for you.</Sub> : blocking ? <Sub style={{ color: C.red }}>Maintenance must mark it fixed first.</Sub> : null}
           </View>
         ) : mine ? (
           <View style={{ marginTop: 8 }}><Btn title={panel === "stop" ? "Close" : "Stop machine"} kind={panel === "stop" ? "ghost" : "danger"} onPress={() => setPanel(panel === "stop" ? null : "stop")} /></View>

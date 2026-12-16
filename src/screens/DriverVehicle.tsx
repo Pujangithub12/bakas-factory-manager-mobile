@@ -98,7 +98,7 @@ export default function DriverVehicle() {
         {header}
         <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
           {!here ? <Badge text="You are not checked in at the gate" tone="warn" /> : null}
-          <Empty text="No vehicle is set up for you yet. The supervisor ticks your vehicles." />
+          <Empty text="No vehicle is set up for you yet. The engineer ticks your vehicles." />
         </ScrollView>
       </View>
     );

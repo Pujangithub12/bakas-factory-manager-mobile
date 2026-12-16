@@ -124,7 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  // What this person may do now: their roles from the latest sync, plus the supervisor
+  // What this person may do now: their roles from the latest sync, plus the engineer
   // screens while they are in charge of the shift.
   const roles = useMemo(() => {
     if (!session) return [];
@@ -132,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const r = local.length ? local : session.roles;
     const now = Date.now();
     const inCharge = (D.shift_in_charge ?? []).some((s) => s.person_id === session.person.id && now - new Date(s.shift_start).getTime() < 12 * HOUR && new Date(s.shift_start).getTime() <= now);
-    return inCharge && !r.includes("Supervisor") ? [...r, "Supervisor"] : r;
+    return inCharge && !r.includes("Engineer") ? [...r, "Engineer"] : r;
   }, [session, D.person_role, D.shift_in_charge]);
 
   // The role this person is working as. Chosen at sign-in, remembered per person on this phone.

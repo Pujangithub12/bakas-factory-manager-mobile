@@ -9,7 +9,7 @@ import { fmtTime, gateShift, nowIso, productionDayStart, shiftWindow, type Row a
 import { ROLE_LIST, grantableRoles, roleInfo } from "../roles";
 
 const GROUPS: Record<string, string> = {
-  Owner: "OWNER", Manager: "MANAGERS", Supervisor: "SUPERVISORS", Operator: "OPERATORS", Driver: "DRIVERS", Security: "SECURITY",
+  Owner: "OWNER", Manager: "MANAGERS", Engineer: "ENGINEERS", Operator: "OPERATORS", Driver: "DRIVERS", Security: "SECURITY",
   Fitter: "FITTERS", Store: "STORE", Weighbridge: "WEIGHBRIDGE", Helper: "HELPERS",
 };
 const mainRoleOf = (D: ReturnType<typeof useData>, id: string) => {
@@ -242,15 +242,15 @@ export function GateToday() {
 }
 
 // Roles a new worker can be registered as. What is allowed depends on who is registering (Manager only by the Owner,
-// Supervisor by an admin); the server checks it too.
-const WORKS_AS = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Supervisor", "Manager"];
+// Engineer by an admin); the server checks it too.
+const WORKS_AS = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Engineer", "Manager"];
 
 export function Register() {
   const nav = useNavigation<any>();
   const { session, roles } = useAuth();
   const D = useData();
   const me = session!.person.id;
-  const mgmt = roles.some((r) => ["Owner", "Manager", "Supervisor"].includes(r));
+  const mgmt = roles.some((r) => ["Owner", "Manager", "Engineer"].includes(r));
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
   const [address, setAddress] = useState("");
@@ -272,7 +272,7 @@ export function Register() {
       if (D.person.some((p) => p.mobile === mobile)) throw new Error("This mobile number is already registered.");
       const id = newId();
       const now = nowIso();
-      // Management confirms on the spot; a guard's registration shows as "New" until the supervisor confirms.
+      // Management confirms on the spot; a guard's registration shows as "New" until the engineer confirms.
       await save(
         {
           table: "person",
@@ -290,7 +290,7 @@ export function Register() {
   return (
     <Screen>
       <H>Register a new worker</H>
-      <Sub>They are checked in when you save. They show as "New" until the supervisor confirms their details.</Sub>
+      <Sub>They are checked in when you save. They show as "New" until the engineer confirms their details.</Sub>
       <Field label="NAME AS ON THE ID" value={name} onChangeText={setName} autoCapitalize="words" />
       <Field label="MOBILE (10 DIGITS)" value={mobile} onChangeText={(v) => setMobile(v.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={10} />
       <Field label="ADDRESS" value={address} onChangeText={setAddress} />

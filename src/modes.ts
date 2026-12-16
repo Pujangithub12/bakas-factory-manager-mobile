@@ -3,7 +3,7 @@
 // screens show. The server still allows everything the union of their roles allows.
 
 /** The roles that have their own set of tabs, in the order offered when there is no earlier choice. */
-export const MODE_ORDER = ["Owner", "Manager", "Supervisor", "Operator", "Security", "Weighbridge", "Store", "Fitter", "Driver"] as const;
+export const MODE_ORDER = ["Owner", "Manager", "Engineer", "Operator", "Security", "Weighbridge", "Store", "Fitter", "Driver"] as const;
 
 /** The roles this person can work as. Owner and Manager open the same admin tabs, so only the higher one is offered. */
 export function modesOf(roles: string[]): string[] {

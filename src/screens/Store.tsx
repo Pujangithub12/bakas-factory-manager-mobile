@@ -136,7 +136,7 @@ function PrCard({ p }: { p: R }) {
   const { busy, run } = useAction();
   const me = session!.person.id;
   const setStatus = (status: string, extra: R = {}) => run(() => save({ table: "purchase_request", row: { id: p.id, status, ...extra } }));
-  const store = hasRole(roles, "Store", "Owner", "Manager", "Supervisor");
+  const store = hasRole(roles, "Store", "Owner", "Manager", "Engineer");
   return (
     <Card style={{ gap: 6, padding: 14, borderRadius: 16 }}>
       <Row>

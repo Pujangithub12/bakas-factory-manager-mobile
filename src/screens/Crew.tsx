@@ -9,7 +9,7 @@ import { onSiteMap, rolesOf } from "../rules";
 import { fmtDayTime, fmtTime, nextShiftWindow, nowIso, shiftWindow, type Row as R, type ShiftWindow } from "../time";
 import { grantableRoles, roleInfo } from "../roles";
 
-const IN_CHARGE_ROLES = ["Supervisor", "Manager", "Operator", "Fitter"];
+const IN_CHARGE_ROLES = ["Engineer", "Manager", "Operator", "Fitter"];
 
 const mainRole = (D: ReturnType<typeof useData>, id: string) => {
   const rs = D.person_role.filter((r) => r.person_id === id);
@@ -18,7 +18,7 @@ const mainRole = (D: ReturnType<typeof useData>, id: string) => {
 
 const roleLine = (role?: string) => (role === "Helper" ? "Helper / labourer" : role ? roleInfo(role).label : "No role yet");
 
-/** The supervisor runs the shift: who is in charge, confirm new workers, who is on duty, who may run which machine. */
+/** The engineer runs the shift: who is in charge, confirm new workers, who is on duty, who may run which machine. */
 export default function Crew() {
   const nav = useNavigation<any>();
   const route = useRoute();
@@ -431,7 +431,7 @@ export default function Crew() {
   );
 }
 
-/** The supervisor fixes a new worker's details and confirms them in one go. */
+/** The engineer fixes a new worker's details and confirms them in one go. */
 export function CorrectWorker() {
   const nav = useNavigation<any>();
   const { params } = useRoute<any>();
@@ -453,7 +453,7 @@ export function CorrectWorker() {
 
   const can = grantableRoles(roles);
 
-  const options = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Supervisor"]
+  const options = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Engineer"]
     .filter((r) => can.includes(r) || r === current)
     .map((r) => ({ key: r, label: roleInfo(r).label }));
 

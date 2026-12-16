@@ -22,13 +22,13 @@ function useTiles(): Tile[] {
   const alerts = D.machine.reduce((n, m) => n + machineAlerts(D, m).filter((a) => a.tone === "bad").length, 0);
 
   const tiles: Tile[] = [
-    { title: "Gate register", sub: "Check people in and out", screen: "Gate", icon: "log-in-outline", roles: ["Security", "Owner", "Manager", "Supervisor"] },
-    { title: "Shift & crew", sub: "In charge, on duty, who runs what", screen: "Crew", icon: "people-outline", roles: ["Owner", "Manager", "Supervisor"], badge: () => (newWorkers ? { text: `${newWorkers} new`, tone: "info" } : null) },
-    { title: "My machine", sub: "Start, stop, readings", screen: "MyMachines", icon: "locate-outline", roles: ["Operator", "Owner", "Manager", "Supervisor"] },
+    { title: "Gate register", sub: "Check people in and out", screen: "Gate", icon: "log-in-outline", roles: ["Security", "Owner", "Manager", "Engineer"] },
+    { title: "Shift & crew", sub: "In charge, on duty, who runs what", screen: "Crew", icon: "people-outline", roles: ["Owner", "Manager", "Engineer"], badge: () => (newWorkers ? { text: `${newWorkers} new`, tone: "info" } : null) },
+    { title: "My machine", sub: "Start, stop, readings", screen: "MyMachines", icon: "locate-outline", roles: ["Operator", "Owner", "Manager", "Engineer"] },
     { title: "Weighbridge", sub: "Trucks in and out, yards, bags", screen: "Weighbridge", icon: "speedometer-outline", roles: ["Weighbridge", "Owner", "Manager"] },
     { title: "Bag count", sub: "Pellet bags into the store", screen: "BagCount", icon: "cube-outline", roles: ["Store", "Owner", "Manager"] },
-    { title: "Maintenance jobs", sub: "Take a job, mark it fixed", screen: "Problems", icon: "construct-outline", roles: ["Fitter", "Owner", "Manager", "Supervisor"], badge: () => (openJobs ? { text: `${openJobs} open`, tone: "warn" } : null) },
-    { title: "Floor", sub: "All machines, what needs a look", screen: "Floor", icon: "grid-outline", roles: ["Owner", "Manager", "Supervisor"], badge: () => (alerts ? { text: `${alerts} alert`, tone: "bad" } : null) },
+    { title: "Maintenance jobs", sub: "Take a job, mark it fixed", screen: "Problems", icon: "construct-outline", roles: ["Fitter", "Owner", "Manager", "Engineer"], badge: () => (openJobs ? { text: `${openJobs} open`, tone: "warn" } : null) },
+    { title: "Floor", sub: "All machines, what needs a look", screen: "Floor", icon: "grid-outline", roles: ["Owner", "Manager", "Engineer"], badge: () => (alerts ? { text: `${alerts} alert`, tone: "bad" } : null) },
     { title: "Report a problem", sub: "Goes straight to the fitters", screen: "ReportProblem", icon: "alert-circle-outline", roles: "all" },
   ];
   return tiles.filter((t) => t.roles === "all" || hasRole(roles, ...t.roles));
@@ -66,7 +66,7 @@ export default function Home() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScreenHeader title="Factory" subtitle={`${name} · ${roles.map((r) => roleInfo(r).label).join(", ") || "No role yet"}`} initials={initialsOf(name)} onAvatar={() => nav.navigate("Me")} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}>
-        {shown.length === 0 ? <Sub>Your role has no screens yet. Ask the supervisor.</Sub> : null}
+        {shown.length === 0 ? <Sub>Your role has no screens yet. Ask the engineer.</Sub> : null}
         <TileList tiles={shown} />
       </ScrollView>
     </View>
@@ -110,8 +110,8 @@ export function Me() {
     : undefined;
   const onSite = onSiteMap(D).has(me);
   const inCharge = w ? D.shift_in_charge.find((s) => new Date(s.shift_start).getTime() === w.start.getTime()) : undefined;
-  const askSupervisor = inCharge?.person_id === me && modes.includes("Supervisor") && activeRole !== "Supervisor";
-  // An operator who is also Security, Store, Fitter, Weighbridge or Supervisor finds those screens here.
+  const askEngineer = inCharge?.person_id === me && modes.includes("Engineer") && activeRole !== "Engineer";
+  // An operator who is also Security, Store, Fitter, Weighbridge or Engineer finds those screens here.
   const allTiles = useTiles();
   const otherScreens = roles.includes("Operator") && !roles.includes("Owner") && !roles.includes("Manager") ? allTiles.filter((t) => !["MyMachines", "ReportProblem"].includes(t.screen)) : [];
   const myMachines = roles.includes("Operator") ? D.machine.filter((m) => canRun(D, me, m, roles)).sort((a, b) => a.tag.localeCompare(b.tag)) : [];
@@ -132,14 +132,14 @@ export function Me() {
           <Sub>{roles.map((r) => roleInfo(r).label).join(", ")}{mobile ? ` · ${mobile}` : ""}</Sub>
         </Card>
         {/* Someone the Owner gave attendance access to, working as a role whose tabs do not include it. */}
-        {attendanceAccess(D, me, roles) !== "none" && !["Owner", "Manager", "Supervisor"].includes(activeRole) ? (
+        {attendanceAccess(D, me, roles) !== "none" && !["Owner", "Manager", "Engineer"].includes(activeRole) ? (
           <Btn kind="soft" title="Attendance sheet" onPress={() => nav.navigate("Attendance")} />
         ) : null}
         {modes.length > 1 ? (
           <Card>
             <Text style={{ fontFamily: F.head, fontSize: 24, color: C.ink }}>Working as</Text>
             <Chips options={modes.map((r) => ({ key: r, label: roleInfo(r).label }))} value={activeRole} onChange={(r) => r && setActiveRole(r)} />
-            <Sub>{askSupervisor ? "You are in charge this shift. Pick Supervisor for the crew and floor screens." : "Your tabs change to the screens for the role you pick."}</Sub>
+            <Sub>{askEngineer ? "You are in charge this shift. Pick Engineer for the crew and floor screens." : "Your tabs change to the screens for the role you pick."}</Sub>
           </Card>
         ) : null}
         <Card>
@@ -147,7 +147,7 @@ export function Me() {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 4 }}>
             <Kv label="Gate in (security)" value={att ? fmtTime(att.gate_in) : "-"} />
             <Kv label="Gate out" value={att?.gate_out ? fmtTime(att.gate_out) : onSite ? "On site" : "-"} />
-            <Kv label="On duty (supervisor)" value={att?.on_duty_at ? fmtTime(att.on_duty_at) : "-"} />
+            <Kv label="On duty (engineer)" value={att?.on_duty_at ? fmtTime(att.on_duty_at) : "-"} />
             <Kv label="In-charge" value={inCharge ? personName(D, inCharge.person_id) : "Not set"} />
           </View>
         </Card>
@@ -162,7 +162,7 @@ export function Me() {
               ))}
               {myMachines.length === 0 ? <Sub>None yet</Sub> : null}
             </Row>
-            <Sub>The supervisor sets this.</Sub>
+            <Sub>The engineer sets this.</Sub>
           </Card>
         ) : null}
         {otherScreens.length ? (
@@ -224,7 +224,7 @@ export function SyncStatus() {
         <Card key={r.id}>
           <T bold>{r.table.replace(/_/g, " ")}</T>
           <Text style={{ color: C.red }}>{r.error}</Text>
-          <Sub>{fmtDateTime(r.at)}. Tell the supervisor so it can be corrected.</Sub>
+          <Sub>{fmtDateTime(r.at)}. Tell the engineer so it can be corrected.</Sub>
         </Card>
       ))}
       {rejected.length ? <Btn title="Clear this list" kind="ghost" onPress={() => clearRejected().then(() => say("Cleared"))} /> : null}

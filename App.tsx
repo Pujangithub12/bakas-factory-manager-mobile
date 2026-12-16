@@ -62,7 +62,7 @@ function Tabs() {
   const shift = shiftWindow(D.shift);
   const notOnDuty = new Set(D.attendance.filter((a) => shift && new Date(a.shift_start).getTime() === shift.start.getTime() && !a.on_duty_at && !a.gate_out).map((a) => a.person_id)).size;
   const crewBadge = D.person.filter((p) => p.active && !p.checked).length + notOnDuty;
-  const floorBadge = mode === "Supervisor" ? D.machine.reduce((n, m) => n + machineAlerts(D, m).length, 0) : 0;
+  const floorBadge = mode === "Engineer" ? D.machine.reduce((n, m) => n + machineAlerts(D, m).length, 0) : 0;
   return (
     // The key restarts the tab bar on the first tab of the new role when someone switches roles.
     // Back returns to the tab you were on before, not straight to the first one.
@@ -112,10 +112,10 @@ function Tabs() {
           <Tab.Screen name="Trucks" component={Trucks} />
           <Tab.Screen name="YardsTab" component={YardsTab} options={{ title: "Yards" }} />
         </>
-      ) : mode === "Supervisor" ? (
+      ) : mode === "Engineer" ? (
         <>
           <Tab.Screen name="CrewHome" component={Crew} options={{ title: "Crew", tabBarBadge: crewBadge || undefined }} />
-          {on("supervisor.floor") ? <Tab.Screen name="FloorHome" component={Floor} options={{ title: "Floor", tabBarBadge: floorBadge || undefined }} /> : null}
+          {on("engineer.floor") ? <Tab.Screen name="FloorHome" component={Floor} options={{ title: "Floor", tabBarBadge: floorBadge || undefined }} /> : null}
           {session && attendanceAccess(D, session.person.id, roles) !== "none" ? <Tab.Screen name="AttendanceHome" component={Attendance} options={{ title: "Attendance" }} /> : null}
         </>
       ) : mode === "Driver" ? (

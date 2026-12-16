@@ -18,7 +18,7 @@ const TONE: Record<MarkStatus, [string, string]> = {
 };
 const SHORT: Record<MarkStatus, string> = { Present: "Present", "Half day": "Half", Absent: "Absent", Leave: "Leave", Off: "Off" };
 
-/** The day's attendance. It fills itself from the gate; a Supervisor, Manager or the Owner marks or corrects it. */
+/** The day's attendance. It fills itself from the gate; an Engineer, Manager or the Owner marks or corrects it. */
 export default function Attendance() {
   const nav = useNavigation<any>();
   const route = useRoute();

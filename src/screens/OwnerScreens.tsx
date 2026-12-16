@@ -299,7 +299,7 @@ export function OwnerPeople() {
         <FilterBar withMaterial={false} />
         <Card style={{ padding: 16, borderRadius: 18, gap: 8 }}>
           <Row><Text style={{ fontFamily: F.head, fontSize: 24, color: C.ink, flex: 1 }}>Attendance</Text><Btn small kind="ghost" title="Everyone" onPress={() => nav.navigate("PeopleList", {})} /></Row>
-          <Sub>From the gate register (security) and on-duty marks (supervisor).</Sub>
+          <Sub>From the gate register (security) and on-duty marks (engineer).</Sub>
           {attendanceAccess(D, session!.person.id, myRoles) !== "none" ? <Btn small kind="soft" title="Open attendance sheet" onPress={() => nav.navigate("Attendance")} /> : null}
           <Row>{fig("On site now", site)}{fig("Came in", came.length)}{fig("New, to check", fresh, fresh > 0)}</Row>
           <Text style={{ fontFamily: F.head, fontSize: 20, color: C.ink, marginTop: 4 }}>By role</Text>
@@ -379,7 +379,7 @@ export function PersonDrill() {
     <Screen>
       <Text style={{ fontFamily: F.head, fontSize: 30, color: C.ink }}>{p.full_name}</Text>
       <Sub>{rolesOf(D, p.id).join(", ")}{p.mobile ? ` · ${p.mobile}` : ""}</Sub>
-      {!p.checked ? <Card style={{ backgroundColor: C.amberSoft }}><Text style={{ color: C.amber }}>New worker, registered {fmtDateTime(p.registered_at)} by {personName(D, p.registered_by)}. The supervisor has not checked the details yet.</Text></Card> : null}
+      {!p.checked ? <Card style={{ backgroundColor: C.amberSoft }}><Text style={{ color: C.amber }}>New worker, registered {fmtDateTime(p.registered_at)} by {personName(D, p.registered_by)}. The engineer has not checked the details yet.</Text></Card> : null}
       <Card><Row>{fig("Shifts on site", String(att.length))}{fig(jobs.length ? "Jobs taken" : "On machines", jobs.length ? String(jobs.length) : hrs(runMs))}{fig("On site now", onSiteMap(D).has(p.id) ? "Yes" : "No")}</Row></Card>
       <SectionTitle>Gate and duty</SectionTitle>
       <Card>
