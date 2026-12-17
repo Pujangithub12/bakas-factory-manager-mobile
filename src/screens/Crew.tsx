@@ -9,7 +9,7 @@ import { onSiteMap, rolesOf } from "../rules";
 import { fmtDayTime, fmtTime, nextShiftWindow, nowIso, shiftWindow, type Row as R, type ShiftWindow } from "../time";
 import { grantableRoles, roleInfo } from "../roles";
 
-const IN_CHARGE_ROLES = ["Engineer", "Manager", "Operator", "Fitter"];
+const IN_CHARGE_ROLES = ["Engineer", "Supervisor", "Manager", "Operator", "Fitter"];
 
 const mainRole = (D: ReturnType<typeof useData>, id: string) => {
   const rs = D.person_role.filter((r) => r.person_id === id);
@@ -453,7 +453,7 @@ export function CorrectWorker() {
 
   const can = grantableRoles(roles);
 
-  const options = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Engineer"]
+  const options = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Engineer", "Supervisor"]
     .filter((r) => can.includes(r) || r === current)
     .map((r) => ({ key: r, label: roleInfo(r).label }));
 

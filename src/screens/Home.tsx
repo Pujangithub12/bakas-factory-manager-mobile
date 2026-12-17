@@ -9,6 +9,7 @@ import { fmtDateTime, fmtTime, shiftWindow } from "../time";
 import { getServerUrl } from "../api";
 import { attendanceAccess, canRun, hasRole, itemName, machineAlerts, num, onSiteMap, personName, PR_TONE, prText, toolsOut } from "../rules";
 import { roleInfo } from "../roles";
+import { isEngineerMode } from "../modes";
 
 type Tile = { title: string; sub: string; screen: string; icon: IconName; roles: string[] | "all"; badge?: () => { text: string; tone: "bad" | "warn" | "info" } | null };
 
@@ -110,7 +111,9 @@ export function Me() {
     : undefined;
   const onSite = onSiteMap(D).has(me);
   const inCharge = w ? D.shift_in_charge.find((s) => new Date(s.shift_start).getTime() === w.start.getTime()) : undefined;
-  const askEngineer = inCharge?.person_id === me && modes.includes("Engineer") && activeRole !== "Engineer";
+  // Engineer and Supervisor have the same crew and floor screens: whichever of the two this person has.
+  const crewMode = modes.find(isEngineerMode);
+  const askEngineer = inCharge?.person_id === me && !!crewMode && !isEngineerMode(activeRole);
   // An operator who is also Security, Store, Fitter, Weighbridge or Engineer finds those screens here.
   const allTiles = useTiles();
   const otherScreens = roles.includes("Operator") && !roles.includes("Owner") && !roles.includes("Manager") ? allTiles.filter((t) => !["MyMachines", "ReportProblem"].includes(t.screen)) : [];
@@ -132,14 +135,14 @@ export function Me() {
           <Sub>{roles.map((r) => roleInfo(r).label).join(", ")}{mobile ? ` · ${mobile}` : ""}</Sub>
         </Card>
         {/* Someone the Owner gave attendance access to, working as a role whose tabs do not include it. */}
-        {attendanceAccess(D, me, roles) !== "none" && !["Owner", "Manager", "Engineer"].includes(activeRole) ? (
+        {attendanceAccess(D, me, roles) !== "none" && !["Owner", "Manager", "Engineer", "Supervisor"].includes(activeRole) ? (
           <Btn kind="soft" title="Attendance sheet" onPress={() => nav.navigate("Attendance")} />
         ) : null}
         {modes.length > 1 ? (
           <Card>
             <Text style={{ fontFamily: F.head, fontSize: 24, color: C.ink }}>Working as</Text>
             <Chips options={modes.map((r) => ({ key: r, label: roleInfo(r).label }))} value={activeRole} onChange={(r) => r && setActiveRole(r)} />
-            <Sub>{askEngineer ? "You are in charge this shift. Pick Engineer for the crew and floor screens." : "Your tabs change to the screens for the role you pick."}</Sub>
+            <Sub>{askEngineer ? `You are in charge this shift. Pick ${crewMode} for the crew and floor screens.` : "Your tabs change to the screens for the role you pick."}</Sub>
           </Card>
         ) : null}
         <Card>

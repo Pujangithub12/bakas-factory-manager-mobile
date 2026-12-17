@@ -7,6 +7,7 @@ import { configureSync, startAutoSync, syncNow } from "./sync";
 import { locationSignedIn } from "./location";
 import { hasRole } from "./rules";
 import { HOUR } from "./time";
+import { withSameAs } from "./roles";
 import { SECURE, assertNotLocked, checkPin, hashPin, pinFailed, pinOk } from "./pinvault";
 import { pickMode, modesOf } from "./modes";
 
@@ -132,8 +133,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const r = local.length ? local : session.roles;
     const now = Date.now();
     const inCharge = (D.shift_in_charge ?? []).some((s) => s.person_id === session.person.id && now - new Date(s.shift_start).getTime() < 12 * HOUR && new Date(s.shift_start).getTime() <= now);
-    return inCharge && !r.includes("Engineer") ? [...r, "Engineer"] : r;
+    // A Supervisor already has those screens, under the name Supervisor.
+    return inCharge && !r.includes("Engineer") && !r.includes("Supervisor") ? [...r, "Engineer"] : r;
   }, [session, D.person_role, D.shift_in_charge]);
+  // What they may do: a Supervisor gets every Engineer right too. (modes below use the roles as they are, so a Supervisor
+  // works as "Supervisor", not as "Engineer".)
+  const rights = useMemo(() => withSameAs(roles), [roles]);
 
   // The role this person is working as. Chosen at sign-in, remembered per person on this phone.
   const [preferred, setPreferred] = useState<string | null>(null);
@@ -249,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!ready) return null;
-  return <AuthCtx.Provider value={{ session, roles, signIn, signInRole, setupOwner, signOut, activeRole, modes, setActiveRole }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ session, roles: rights, signIn, signInRole, setupOwner, signOut, activeRole, modes, setActiveRole }}>{children}</AuthCtx.Provider>;
 }
 
 export { syncNow };

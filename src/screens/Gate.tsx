@@ -9,7 +9,7 @@ import { fmtTime, gateShift, nowIso, productionDayStart, shiftWindow, type Row a
 import { ROLE_LIST, grantableRoles, roleInfo } from "../roles";
 
 const GROUPS: Record<string, string> = {
-  Owner: "OWNER", Manager: "MANAGERS", Engineer: "ENGINEERS", Operator: "OPERATORS", Driver: "DRIVERS", Security: "SECURITY",
+  Owner: "OWNER", Manager: "MANAGERS", Engineer: "ENGINEERS", Supervisor: "SUPERVISORS", Operator: "OPERATORS", Driver: "DRIVERS", Security: "SECURITY",
   Fitter: "FITTERS", Store: "STORE", Weighbridge: "WEIGHBRIDGE", Helper: "HELPERS",
 };
 const mainRoleOf = (D: ReturnType<typeof useData>, id: string) => {
@@ -243,7 +243,7 @@ export function GateToday() {
 
 // Roles a new worker can be registered as. What is allowed depends on who is registering (Manager only by the Owner,
 // Engineer by an admin); the server checks it too.
-const WORKS_AS = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Engineer", "Manager"];
+const WORKS_AS = ["Helper", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Engineer", "Supervisor", "Manager"];
 
 export function Register() {
   const nav = useNavigation<any>();

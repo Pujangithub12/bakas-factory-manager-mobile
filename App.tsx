@@ -38,6 +38,7 @@ import Money from "./src/screens/Money";
 import Attendance from "./src/screens/Attendance";
 import PowerReading from "./src/screens/PowerReading";
 import PaymentForm from "./src/screens/PaymentForm";
+import { isEngineerMode } from "./src/modes";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -62,7 +63,7 @@ function Tabs() {
   const shift = shiftWindow(D.shift);
   const notOnDuty = new Set(D.attendance.filter((a) => shift && new Date(a.shift_start).getTime() === shift.start.getTime() && !a.on_duty_at && !a.gate_out).map((a) => a.person_id)).size;
   const crewBadge = D.person.filter((p) => p.active && !p.checked).length + notOnDuty;
-  const floorBadge = mode === "Engineer" ? D.machine.reduce((n, m) => n + machineAlerts(D, m).length, 0) : 0;
+  const floorBadge = isEngineerMode(mode) ? D.machine.reduce((n, m) => n + machineAlerts(D, m).length, 0) : 0;
   return (
     // The key restarts the tab bar on the first tab of the new role when someone switches roles.
     // Back returns to the tab you were on before, not straight to the first one.
@@ -112,7 +113,7 @@ function Tabs() {
           <Tab.Screen name="Trucks" component={Trucks} />
           <Tab.Screen name="YardsTab" component={YardsTab} options={{ title: "Yards" }} />
         </>
-      ) : mode === "Engineer" ? (
+      ) : isEngineerMode(mode) ? (
         <>
           <Tab.Screen name="CrewHome" component={Crew} options={{ title: "Crew", tabBarBadge: crewBadge || undefined }} />
           {on("engineer.floor") ? <Tab.Screen name="FloorHome" component={Floor} options={{ title: "Floor", tabBarBadge: floorBadge || undefined }} /> : null}
