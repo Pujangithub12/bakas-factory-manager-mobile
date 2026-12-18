@@ -18,6 +18,7 @@ const when = (v: string) => fmtTime(v) + (new Date(v).getTime() < Date.now() - D
 export function StoreHome() {
   const nav = useNavigation<any>();
   const D = useData();
+  const { activeRole } = useAuth();
   const now = Date.now();
   const out = toolsOut(D).sort((a, b) => a.due_back.localeCompare(b.due_back));
   const late = out.filter((m) => now > new Date(m.due_back).getTime());
@@ -29,6 +30,7 @@ export function StoreHome() {
         <View style={{ flex: 1 }}><Btn title="Receive" kind="soft" onPress={() => nav.navigate("ReceiveStock", {})} /></View>
       </Row>
       <Btn title="Pellet bags into store" kind="soft" onPress={() => nav.navigate("BagCount")} />
+      {activeRole !== "Store" ? <Btn title="All stock" kind="soft" onPress={() => nav.navigate("StockList")} /> : null}
       <Row style={{ gap: 10 }}>
         <Figure value={out.length} label="Tools out" />
         <Figure value={late.length} label="Late" bad={late.length > 0} />
@@ -136,7 +138,7 @@ function PrCard({ p }: { p: R }) {
   const { busy, run } = useAction();
   const me = session!.person.id;
   const setStatus = (status: string, extra: R = {}) => run(() => save({ table: "purchase_request", row: { id: p.id, status, ...extra } }));
-  const store = hasRole(roles, "Store", "Owner", "Manager", "Engineer");
+  const store = hasRole(roles, "Store", "Owner", "Manager", "Engineer", "Accountant");
   return (
     <Card style={{ gap: 6, padding: 14, borderRadius: 16 }}>
       <Row>

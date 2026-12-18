@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { Badge, Btn, C, Card, Empty, F, Field, Row, ScreenHeader, Search, Sheet, Sub, T, Text, initialsOf, useAction } from "../ui";
+import { Badge, Btn, C, Card, Empty, F, Field, Row, ScreenHeader, Search, Sheet, Sub, T, Text, initialsOf, say, useAction } from "../ui";
 import { useAuth } from "../auth";
 import { save, useData } from "../store";
 import { requestDays, useSyncState } from "../sync";
-import { MARK_STATUSES, attendanceAccess, attendanceIndex, attendancePeople, canMarkDay, dayEntry, mainRole, markBackDays, personName, type DayEntry, type MarkStatus } from "../rules";
+import { MARK_STATUSES, attendanceAccess, attendanceIndex, attendancePeople, canMarkDay, dayEntry, mainRole, markBackDays, mayDelete, personName, type DayEntry, type MarkStatus } from "../rules";
 import { DAY, addDays, dayKey, fmtDayKey, fmtTime, nowIso, type Row as R } from "../time";
 import { roleInfo } from "../roles";
 
@@ -58,7 +58,10 @@ export default function Attendance() {
 
   const tap = (p: R, e: DayEntry, status: MarkStatus) => {
     // Tapping the mark again removes it, and the day goes back to what the gate recorded.
-    if (e.mark?.status === status) return run(() => save({ table: "attendance_mark", op: "delete", row: { person_id: p.id, day } }));
+    if (e.mark?.status === status) {
+      if (!mayDelete(roles)) return say("Mark stays", "The accountant cannot remove a mark. Tap another status to change it.");
+      return run(() => save({ table: "attendance_mark", op: "delete", row: { person_id: p.id, day } }));
+    }
     if (!e.mark && e.status === status) return;
     if (e.gate && status !== "Present") {
       setNote(e.mark?.note ?? "");

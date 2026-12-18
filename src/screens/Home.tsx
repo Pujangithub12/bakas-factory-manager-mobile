@@ -135,7 +135,7 @@ export function Me() {
           <Sub>{roles.map((r) => roleInfo(r).label).join(", ")}{mobile ? ` · ${mobile}` : ""}</Sub>
         </Card>
         {/* Someone the Owner gave attendance access to, working as a role whose tabs do not include it. */}
-        {attendanceAccess(D, me, roles) !== "none" && !["Owner", "Manager", "Engineer", "Supervisor"].includes(activeRole) ? (
+        {attendanceAccess(D, me, roles) !== "none" && !["Owner", "Manager", "Engineer", "Supervisor", "Accountant"].includes(activeRole) ? (
           <Btn kind="soft" title="Attendance sheet" onPress={() => nav.navigate("Attendance")} />
         ) : null}
         {modes.length > 1 ? (

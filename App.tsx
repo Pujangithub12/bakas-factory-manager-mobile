@@ -39,12 +39,13 @@ import Attendance from "./src/screens/Attendance";
 import PowerReading from "./src/screens/PowerReading";
 import PaymentForm from "./src/screens/PaymentForm";
 import { isEngineerMode } from "./src/modes";
+import Fleet from "./src/screens/Fleet";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 const TAB_ICONS: Record<string, IconName> = {
-  AttendanceHome: "calendar-outline", Money: "cash-outline", StoreHome: "cube-outline", StoreStock: "list-outline", StoreRequests: "clipboard-outline", FitterJobs: "construct-outline", FitterPlan: "clipboard-outline", FitterDone: "checkmark-done-outline", Visitors: "people-outline", Trucks: "bus-outline", YardsTab: "layers-outline", CrewHome: "people-outline", FloorHome: "locate-outline", GateHome: "shield-checkmark-outline", GateToday: "list-outline", More: "grid-outline", Work: "locate-outline", Overview: "stats-chart-outline", Machines: "locate-outline", People: "people-outline", LogSheet: "clipboard-outline", Problems: "construct-outline", Details: "information-circle-outline", Me: "person-outline", DriverVehicle: "car-outline", DriverHistory: "list-outline",
+  AttendanceHome: "calendar-outline", Money: "cash-outline", StoreHome: "cube-outline", StoreStock: "list-outline", StoreRequests: "clipboard-outline", FitterJobs: "construct-outline", FitterPlan: "clipboard-outline", FitterDone: "checkmark-done-outline", Visitors: "people-outline", Trucks: "bus-outline", YardsTab: "layers-outline", CrewHome: "people-outline", FloorHome: "locate-outline", GateHome: "shield-checkmark-outline", GateToday: "list-outline", More: "grid-outline", Work: "locate-outline", Overview: "stats-chart-outline", Machines: "locate-outline", People: "people-outline", LogSheet: "clipboard-outline", Problems: "construct-outline", Details: "information-circle-outline", Me: "person-outline", DriverVehicle: "car-outline", DriverHistory: "list-outline", Fleet: "car-outline", AccStore: "cube-outline", AccRequests: "clipboard-outline",
 };
 
 /**
@@ -75,9 +76,9 @@ function Tabs() {
         tabBarActiveTintColor: C.green,
         tabBarInactiveTintColor: C.sub,
         tabBarStyle: { backgroundColor: C.card, borderTopColor: C.line, height: 70 + insets.bottom, paddingTop: 8, paddingBottom: insets.bottom + 6 },
-        tabBarLabelStyle: { fontFamily: F.bodyBold, fontSize: 12 },
+        tabBarLabelStyle: { fontFamily: F.bodyBold, fontSize: mode === "Accountant" ? 11 : 12 },
         tabBarIcon: ({ focused, color }) => (
-          <View style={{ width: 64, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: focused ? C.greenSoft : "transparent" }}>
+          <View style={{ width: mode === "Accountant" ? 48 : 64, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: focused ? C.greenSoft : "transparent" }}>
             <Icon name={TAB_ICONS[route.name]} color={color} size={24} />
           </View>
         ),
@@ -89,6 +90,14 @@ function Tabs() {
           {on("owner.mach") ? <Tab.Screen name="Machines" component={OwnerMachines} /> : null}
           {on("owner.ppl") ? <Tab.Screen name="People" component={OwnerPeople} /> : null}
           {mode === "Owner" && on("owner.money") ? <Tab.Screen name="Money" component={Money} /> : null}
+        </>
+      ) : mode === "Accountant" ? (
+        <>
+          {on("accountant.weigh") ? <Tab.Screen name="Trucks" component={Trucks} /> : null}
+          {on("accountant.att") && session && attendanceAccess(D, session.person.id, roles) !== "none" ? <Tab.Screen name="AttendanceHome" component={Attendance} options={{ title: "Attendance" }} /> : null}
+          {on("accountant.req") ? <Tab.Screen name="AccRequests" component={StoreRequests} options={{ title: "Requests" }} /> : null}
+          {on("accountant.fleet") ? <Tab.Screen name="Fleet" component={Fleet} options={{ title: "Vehicles" }} /> : null}
+          {on("accountant.store") ? <Tab.Screen name="AccStore" component={StoreHome} options={{ title: "Store" }} /> : null}
         </>
       ) : mode === "Security" ? (
         <>
@@ -181,6 +190,7 @@ function Root() {
         <Stack.Screen name="IssueItem" component={IssueItem} options={{ title: "Issue" }} />
         <Stack.Screen name="ReturnTool" component={ReturnTool} options={{ title: "Return" }} />
         <Stack.Screen name="ReceiveStock" component={ReceiveStock} options={{ title: "Receive stock" }} />
+        <Stack.Screen name="StockList" component={StoreStock} options={{ headerShown: false }} />
         <Stack.Screen name="StoreItemForm" component={StoreItemForm} options={{ title: "Store item" }} />
         <Stack.Screen name="NewPR" component={NewPR} options={{ title: "Purchase request" }} />
         <Stack.Screen name="OrderPR" component={OrderPR} options={{ title: "Order" }} />

@@ -6,7 +6,7 @@ import { useAuth } from "../auth";
 import { requestDays } from "../sync";
 import { newId, save, useData } from "../store";
 import { onSiteMap, personName } from "../rules";
-import { DAY, fmtDuration, fmtTime, HOUR, nowIso, productionDayStart } from "../time";
+import { DAY, fmtTime, nowIso, productionDayStart } from "../time";
 
 type Data = ReturnType<typeof useData>;
 
@@ -245,7 +245,7 @@ function StartPanel({ v, me, last, onDone }: { v: any; me: string; last: number 
   );
 }
 
-function StopPanel({ os, onDone }: { os: any; onDone: () => void }) {
+export function StopPanel({ os, onDone }: { os: any; onDone: () => void }) {
   const [meter, setMeter] = useState("");
   const { busy, run } = useAction();
   const start = Number(os.meter_start);
@@ -255,8 +255,6 @@ function StopPanel({ os, onDone }: { os: any; onDone: () => void }) {
     run(async () => {
       if (m == null) throw new Error("Enter the hour meter reading.");
       if (m < start) throw new Error(`The meter cannot be below the start reading (${h1(start)}).`);
-      const since = Date.now() - ms(os.started_at);
-      if (m - start > since / HOUR + 0.5) throw new Error(`That is ${h1(m - start)} hours, but work started only ${fmtDuration(since)} ago. Check the reading.`);
       await save({ table: "vehicle_session", row: { id: os.id, stopped_at: nowIso(), meter_end: m } });
       onDone();
     });
@@ -273,7 +271,7 @@ function StopPanel({ os, onDone }: { os: any; onDone: () => void }) {
   );
 }
 
-function FuelPanel({ v, me, last, onDone }: { v: any; me: string; last: number | null; onDone: () => void }) {
+export function FuelPanel({ v, me, last, onDone }: { v: any; me: string; last: number | null; onDone: () => void }) {
   const [litres, setLitres] = useState("");
   const [meter, setMeter] = useState(last != null ? String(last) : "");
   const { busy, run } = useAction();
