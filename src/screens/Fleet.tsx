@@ -65,7 +65,7 @@ export default function Fleet() {
                 </View>
                 {open ? <Badge text="Working" tone="good" /> : <Badge text="Parked" />}
               </Row>
-              {open ? <Sub>{open.job} · since {fmtTime(open.started_at)} · {personName(D, open.driver_id)}</Sub> : null}
+              {open ? <Sub>{open.job ? `${open.job} · ` : ""}since {fmtTime(open.started_at)} · {personName(D, open.driver_id)}</Sub> : null}
               <Row style={{ gap: 12 }}>
                 <Kv label="Hour meter" value={meter != null ? `${h1(meter)} h` : "-"} />
                 <Kv label="7 days" value={`${h1(st.hrs)} h · ${Math.round(st.lit)} L`} />
