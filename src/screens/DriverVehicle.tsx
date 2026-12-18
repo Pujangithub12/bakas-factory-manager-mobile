@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { Badge, Btn, C, Card, Chips, Empty, F, Field, Icon, Pill, Row, ScreenHeader, SectionTitle, Sheet, Spacer, Sub, T, Text, initialsOf, useAction } from "../ui";
+import { Badge, Btn, C, Card, Empty, F, Field, Icon, Pill, Row, ScreenHeader, SectionTitle, Sheet, Spacer, Sub, T, Text, initialsOf, useAction } from "../ui";
 import { useAuth } from "../auth";
 import { requestDays } from "../sync";
 import { newId, save, useData } from "../store";
@@ -10,7 +10,6 @@ import { DAY, fmtTime, nowIso, productionDayStart } from "../time";
 
 type Data = ReturnType<typeof useData>;
 
-const PURPOSES = ["Feeding the chippers", "Moving raw material", "Loading a sales truck", "Other"];
 const ms = (v: any) => new Date(v).getTime();
 const dec = (v: string) => {
   const n = parseFloat(v.replace(",", "."));
@@ -119,7 +118,7 @@ export default function DriverVehicle() {
       id: x.id as string,
       at: ms(x.started_at),
       left: `${fmtTime(x.started_at)}-${x.stopped_at ? fmtTime(x.stopped_at) : "now"}`,
-      mid: `${vname(x.vehicle_id)} · ${x.job ?? ""}`,
+      mid: x.job ? `${vname(x.vehicle_id)} · ${x.job}` : vname(x.vehicle_id),
       right: x.meter_end != null ? `${h1(Number(x.meter_end) - Number(x.meter_start))} h` : "working",
     })),
     ...D.diesel_fill.filter((f) => f.by === me && ms(f.at) >= t0).map((f) => ({
@@ -158,7 +157,7 @@ export default function DriverVehicle() {
           <Text style={{ fontFamily: F.head, fontSize: 36, color: C.ink, lineHeight: 40 }}>{v.name}</Text>
           {v.reg_no ? <Sub>{v.reg_no}</Sub> : null}
           {os ? <LiveClock since={os.started_at} color={color} /> : <Text style={{ fontFamily: F.head, fontSize: 72, lineHeight: 76, color: "#4a4f4b" }}>Parked</Text>}
-          {os ? <Text style={{ color: C.sub, fontSize: 15 }}>{os.job} · since {fmtTime(os.started_at)} · {personName(D, os.driver_id)}</Text> : null}
+          {os ? <Text style={{ color: C.sub, fontSize: 15 }}>{os.job ? `${os.job} · ` : ""}since {fmtTime(os.started_at)} · {personName(D, os.driver_id)}</Text> : null}
 
           <View style={{ flexDirection: "row", gap: 12, marginTop: 4 }}>
             <Kv label="Hour meter" value={last != null ? `${h1(last)} h` : "-"} />
@@ -219,8 +218,12 @@ function SheetButtons({ onCancel, children }: { onCancel: () => void; children: 
 
 function StartPanel({ v, me, last, onDone }: { v: any; me: string; last: number | null; onDone: () => void }) {
   const [meter, setMeter] = useState(last != null ? String(last) : "");
-  const [job, setJob] = useState<string | null>(PURPOSES[0]);
+  // What the vehicle is being used for, in the driver's own words. Saved in the session's `job` column.
+  const [description, setDescription] = useState("");
   const { busy, run } = useAction();
+  // The meter only goes up: warn as soon as the typed number is below the last reading.
+  const typed = dec(meter);
+  const tooLow = last != null && typed != null && typed < last;
 
   const go = () =>
     run(async () => {
@@ -229,7 +232,7 @@ function StartPanel({ v, me, last, onDone }: { v: any; me: string; last: number 
       if (last != null && m < last) throw new Error(`The meter cannot be below the last reading (${h1(last)}).`);
       await save({
         table: "vehicle_session",
-        row: { id: newId(), vehicle_id: v.id, driver_id: me, started_at: nowIso(), stopped_at: null, meter_start: m, meter_end: null, job: job ?? "Other" },
+        row: { id: newId(), vehicle_id: v.id, driver_id: me, started_at: nowIso(), stopped_at: null, meter_start: m, meter_end: null, job: description.trim() || null },
       });
       onDone();
     });
@@ -237,9 +240,9 @@ function StartPanel({ v, me, last, onDone }: { v: any; me: string; last: number 
   return (
     <>
       <Field label="HOUR METER NOW" value={meter} onChangeText={setMeter} keyboardType="decimal-pad" />
-      {last != null ? <Sub>Last reading {h1(last)} h</Sub> : null}
-      <Sub>Job</Sub>
-      <Chips options={PURPOSES.map((p) => ({ key: p, label: p }))} value={job} onChange={setJob} />
+      {last != null ? <Sub>{h1(last)} or more (last reading {h1(last)} h)</Sub> : null}
+      {tooLow ? <Text style={{ color: C.red, fontWeight: "600", marginTop: 4 }}>Too low: the meter only goes up. Enter {h1(last!)} or more.</Text> : null}
+      <Field label="DESCRIPTION (OPTIONAL)" value={description} onChangeText={setDescription} multiline />
       <SheetButtons onCancel={onDone}><Btn title="Start work" onPress={go} busy={busy} /></SheetButtons>
     </>
   );
