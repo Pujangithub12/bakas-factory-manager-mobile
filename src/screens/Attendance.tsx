@@ -5,18 +5,19 @@ import { Badge, Btn, C, Card, Empty, F, Field, Row, ScreenHeader, Search, Sheet,
 import { useAuth } from "../auth";
 import { save, useData } from "../store";
 import { requestDays, useSyncState } from "../sync";
-import { MARK_STATUSES, attendanceAccess, attendanceIndex, attendancePeople, canMarkDay, dayEntry, mainRole, markBackDays, mayDelete, personName, type DayEntry, type MarkStatus } from "../rules";
+import { MARK_STATUSES, attendanceAccess, attendanceIndex, attendancePeople, canMarkDay, dayEntry, mainRole, markBackDays, mayDelete, needsNote, personName, type DayEntry, type MarkStatus } from "../rules";
 import { DAY, addDays, dayKey, fmtDayKey, fmtTime, nowIso, type Row as R } from "../time";
 import { roleInfo } from "../roles";
 
 const TONE: Record<MarkStatus, [string, string]> = {
   Present: [C.okSoft, C.ok],
   "Half day": [C.amberSoft, C.amber],
+  "Work related": [C.amberSoft, C.amber],
   Absent: [C.redSoft, C.red],
   Leave: [C.blueSoft, C.blue],
   Off: [C.greySoft, C.sub],
 };
-const SHORT: Record<MarkStatus, string> = { Present: "Present", "Half day": "Half", Absent: "Absent", Leave: "Leave", Off: "Off" };
+const SHORT: Record<MarkStatus, string> = { Present: "Present", "Half day": "Half", Absent: "Absent", Leave: "Leave", "Work related": "Work", Off: "Off" };
 
 /** The day's attendance. It fills itself from the gate; an Engineer, Manager or the Owner marks or corrects it. */
 export default function Attendance() {
@@ -51,6 +52,8 @@ export default function Attendance() {
   );
   const count = (s: string) => list.filter((x) => x.e.status === s).length;
   const canEdit = canMarkDay(access, roles, day, today);
+  // Changing someone the gate shows in still needs a reason; other remarks are optional.
+  const askGate = !!ask && !!list.find((x) => x.p.id === ask.p.id)?.e.gate;
   const shown = list.filter((x) => x.p.full_name.toLowerCase().includes(q.trim().toLowerCase()));
 
   const write = (p: R, status: MarkStatus, why: string | null) =>
@@ -63,7 +66,8 @@ export default function Attendance() {
       return run(() => save({ table: "attendance_mark", op: "delete", row: { person_id: p.id, day } }));
     }
     if (!e.mark && e.status === status) return;
-    if (e.gate && status !== "Present") {
+    // Absent, Leave and Work related ask for remarks; so does any change away from Present when the gate shows them in.
+    if (needsNote(status) || (e.gate && status !== "Present")) {
       setNote(e.mark?.note ?? "");
       setAsk({ p, status });
       return;
@@ -103,7 +107,7 @@ export default function Attendance() {
         <Card>
           <Row>
             {fig("Present", count("Present"), C.ok)}
-            {fig("Half", count("Half day"), C.amber)}
+            {fig("Work", count("Work related"), C.amber)}
             {fig("Not marked", count("Not marked"))}
             {fig("Absent", count("Absent"), C.red)}
             {fig("Leave", count("Leave"), C.blue)}
@@ -128,7 +132,7 @@ export default function Attendance() {
                   <T bold>{p.full_name}</T>
                   <Sub>{role ? roleInfo(role).label : "No role"} · {gateLine}</Sub>
                 </View>
-                {status === "Not marked" ? <Badge text="Not marked" /> : status ? <Badge text={status} tone={status === "Present" ? "good" : status === "Absent" ? "bad" : status === "Half day" ? "warn" : status === "Leave" ? "info" : "mute"} /> : null}
+                {status === "Not marked" ? <Badge text="Not marked" /> : status ? <Badge text={status} tone={status === "Present" ? "good" : status === "Absent" ? "bad" : status === "Half day" || status === "Work related" ? "warn" : status === "Leave" ? "info" : "mute"} /> : null}
               </Row>
               {e.mark ? <Sub>Marked by {personName(D, e.mark.marked_by)}{e.mark.note ? `: ${e.mark.note}` : ""}</Sub> : null}
               {canEdit ? (
@@ -159,7 +163,7 @@ export default function Attendance() {
       <Sheet
         visible={!!ask}
         title={ask ? `${ask.status}: ${ask.p.full_name}` : ""}
-        subtitle="The gate shows this person came in. Why is it being changed?"
+        subtitle={askGate ? "The gate shows this person came in. Why is it being changed?" : "Remarks: why, where, or any detail."}
         onClose={() => setAsk(null)}
         footer={
           <>
@@ -168,9 +172,9 @@ export default function Attendance() {
               <Btn
                 title="Save"
                 busy={busy}
-                disabled={!note.trim()}
+                disabled={askGate && !note.trim()}
                 onPress={() => {
-                  if (ask) write(ask.p, ask.status, note.trim());
+                  if (ask) write(ask.p, ask.status, note.trim() || null);
                   setAsk(null);
                 }}
               />
@@ -178,7 +182,7 @@ export default function Attendance() {
           </>
         }
       >
-        <Field label="Reason" value={note} onChangeText={setNote} placeholder="Left early, sent home" maxLength={200} />
+        <Field label={askGate ? "Reason" : "Remarks (optional)"} value={note} onChangeText={setNote} placeholder={ask?.status === "Work related" ? "Gone to the bank in Lalbandi" : ask?.status === "Leave" ? "Sister's wedding" : "Left early, sent home"} maxLength={200} multiline />
       </Sheet>
     </View>
   );

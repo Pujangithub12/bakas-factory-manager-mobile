@@ -245,7 +245,7 @@ export function TruckDrill() {
     [isIn ? "First weight (gross)" : "First weight (empty)", `${num(t.first_kg).toLocaleString("en-US")} kg at ${fmtTime(t.first_at)}`],
     ["Second weight", t.second_kg != null ? `${num(t.second_kg).toLocaleString("en-US")} kg at ${fmtTime(t.second_at)}` : "Not yet weighed out"],
     ["Net", t.second_kg != null ? `${(ticketNet(t) ?? 0).toLocaleString("en-US")} kg` : "-"],
-    ...(isIn ? [["Moisture (average)", m.length ? `${(m.reduce((a, b) => a + b, 0) / m.length).toFixed(1)}%` : "-"] as [string, string], ["Unloaded at", batch ? `${D.yard.find((y) => y.id === batch.yard_id)?.name} · ${batchCode(D, batch)}` : "-"] as [string, string]] : [["Challan", String(t.challan_no ?? "-")] as [string, string]]),
+    ...(isIn ? [["Moisture (average)", m.length ? `${(m.reduce((a, b) => a + b, 0) / m.length).toFixed(1)}%` : "-"] as [string, string], ["Unloaded at", batch ? `${D.yard.find((y) => y.id === batch.yard_id)?.name} · ${batchCode(D, batch)}` : "-"] as [string, string]] : [["Sold from yard", batch ? `${D.yard.find((y) => y.id === batch.yard_id)?.name} · ${batchCode(D, batch)}` : "-"] as [string, string], ["Challan", String(t.challan_no ?? "-")] as [string, string]]),
     ["Driver", [t.driver_name, t.driver_contact].filter(Boolean).join(" · ") || "-"],
     ["Weighed by", personName(D, t.entered_by)],
   ];

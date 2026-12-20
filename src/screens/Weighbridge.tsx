@@ -4,9 +4,9 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import { Screen, H, Sub, Card, T, Text, Badge, Row, Btn, Field, SectionTitle, Chips, confirm, say, useAction, Empty, C, F, Spacer, Icon, type IconName } from "../ui";
 import { useAuth } from "../auth";
 import { newId, save, useData, type Data } from "../store";
-import { useSyncState } from "../sync";
+import { requestDays, useSyncState } from "../sync";
 import { TabScreen } from "../tabs";
-import { activeBatch, batchCode, batchMaterial, batchTickets, fillingBatch, nextChallan, num, suggestYard, ticketNet } from "../rules";
+import { activeBatch, batchCode, batchMaterial, batchState, batchTickets, fillingBatch, nextChallan, num, saleBatches, suggestYard, ticketNet, yardBatchName } from "../rules";
 import { fmtDateTime, fmtTime, nowIso, productionDayStart, shiftWindow, type Row as R } from "../time";
 
 const kg = (n: number | null) => (n == null ? "-" : `${n.toLocaleString("en-US")} kg`);
@@ -77,7 +77,7 @@ function TrucksBody() {
             <Sub style={{ fontSize: 14 }}>{party(t)} · {mat(t)}</Sub>
             <T>
               First weight {num(t.first_kg).toLocaleString("en-US")} kg at {fmtTime(t.first_at)}
-              {t.direction === "in" ? (batch ? ` · unloading at ${batchCode(D, batch)}` : "") : ` · ${t.challan_no}`}
+              {t.direction === "in" ? (batch ? ` · unloading at ${batchCode(D, batch)}` : "") : ` · ${t.challan_no}${t.batch_id ? ` · from ${yardBatchName(D, t.batch_id) ?? "-"}` : ""}`}
             </T>
             <Sub>Serial #{t.wbsn} · {t.direction === "in" ? "gross" : "empty truck"}</Sub>
             <Btn title="Weigh out" onPress={() => nav.navigate("WeighOut", { ticketId: t.id })} />
@@ -90,7 +90,7 @@ function TrucksBody() {
       {done.map((t) => (
         <Card key={t.id}>
           <Row><T bold>{t.vehicle_no}</T>{kindBadge(t)}<Spacer /><T bold>{kg(ticketNet(t))}</T></Row>
-          <Sub>{mat(t)} · {party(t)} · #{t.wbsn}{t.challan_no ? ` · ${t.challan_no}` : ""}</Sub>
+          <Sub>{mat(t)} · {party(t)} · #{t.wbsn}{t.challan_no ? ` · ${t.challan_no}` : ""}{t.direction === "out" && yardBatchName(D, t.batch_id) ? ` · from ${yardBatchName(D, t.batch_id)}` : ""}</Sub>
           <Sub>{fmtDateTime(t.second_at)}</Sub>
         </Card>
       ))}
@@ -284,6 +284,24 @@ export function TruckIn() {
   );
 }
 
+/** Which yard batch a sale came from. Tap the chosen one again to clear it. */
+function SoldFrom({ D, value, onChange }: { D: Data; value: string | null; onChange: (id: string | null) => void }) {
+  // The product is often sold after its batch was emptied, so the last month's batches are fetched.
+  useEffect(() => requestDays(31), []);
+  const list = saleBatches(D, value);
+  return (
+    <>
+      <SectionTitle>Sold from yard (optional)</SectionTitle>
+      {list.length === 0 ? <Sub>No yard batches yet.</Sub> : null}
+      <Chips
+        value={value}
+        onChange={onChange}
+        options={list.map((b) => ({ key: b.id, label: yardBatchName(D, b.id) ?? "-", sub: [batchMaterial(D, b)?.name, batchState(b)].filter(Boolean).join(" · ") }))}
+      />
+    </>
+  );
+}
+
 export function TruckOut() {
   const nav = useNavigation<any>();
   const { session } = useAuth();
@@ -297,6 +315,7 @@ export function TruckOut() {
   const [contact, setContact] = useState("");
   const [buyerId, setBuyerId] = useState<string | null>(null);
   const [materialId, setMaterialId] = useState<string | null>(null);
+  const [batchId, setBatchId] = useState<string | null>(null);
   const [tare, setTare] = useState("");
   const suggestion = nextChallan(D, sync.challan);
   const [challan, setChallan] = useState<string | null>(null);
@@ -319,7 +338,7 @@ export function TruckOut() {
         row: {
           id: newId(), wbsn: serial, direction: "out", vehicle_type: vehicleType, vehicle_no: vehicleNo.trim(), driver_name: driver.trim() || null, driver_contact: contact.trim() || null,
           supplier_id: null, buyer_id: buyerId, material_id: materialId, first_kg: first, first_at: nowIso(), second_kg: null, second_at: null,
-          moisture_1: null, moisture_2: null, moisture_3: null, batch_id: null, challan_no: challanValue.trim(), po_no: po.trim() || null, vcts_no: null,
+          moisture_1: null, moisture_2: null, moisture_3: null, batch_id: batchId, challan_no: challanValue.trim(), po_no: po.trim() || null, vcts_no: null,
           remarks: remarks.trim() || null, entered_by: me, out_by: null,
         },
       });
@@ -340,6 +359,7 @@ export function TruckOut() {
       <PartyAdder table="buyer" onAdded={setBuyerId} />
       <SectionTitle>Product</SectionTitle>
       <Chips value={materialId} onChange={setMaterialId} options={D.material.filter((m) => m.kind !== "Raw").map((m) => ({ key: m.id, label: m.name }))} />
+      <SoldFrom D={D} value={batchId} onChange={setBatchId} />
       <Field label="Empty truck weight (kg)" value={tare} onChangeText={(v) => setTare(v.replace(/\D/g, ""))} keyboardType="number-pad" />
       <Field label="Challan no. (from the challan book)" value={challanValue} onChangeText={setChallan} autoCapitalize="characters" hint="Next number suggested. The bill gets the same number." />
       <Field label="Buyer's P.O. no. (optional)" value={po} onChangeText={setPo} />
@@ -356,6 +376,7 @@ export function WeighOut() {
   const D = useData();
   const t = D.weigh_ticket.find((x) => x.id === params.ticketId);
   const [second, setSecond] = useState("");
+  const [batchId, setBatchId] = useState<string | null>(t?.batch_id ?? null);
   const { busy, run } = useAction();
   if (!t) return <Screen><Empty text="Ticket not found." /></Screen>;
 
@@ -371,7 +392,7 @@ export function WeighOut() {
       if (n <= 0) throw new Error(isIn ? "The empty truck must weigh less than the loaded truck." : "The loaded truck must weigh more than the empty truck.");
       confirm("Weigh out", `Net ${kg(n)}. ${isIn ? "It goes to the yard." : "It comes off the store stock."} Save?`, "Save", () =>
         run(async () => {
-          await save({ table: "weigh_ticket", row: { id: t.id, second_kg: w, second_at: nowIso(), out_by: session!.person.id } });
+          await save({ table: "weigh_ticket", row: { id: t.id, second_kg: w, second_at: nowIso(), out_by: session!.person.id, ...(isIn ? {} : { batch_id: batchId }) } });
           nav.goBack();
         })
       );
@@ -388,6 +409,7 @@ export function WeighOut() {
         {t.challan_no ? <Sub>Challan {t.challan_no}</Sub> : null}
       </Card>
       <Field label={isIn ? "Second weight: empty truck, tare (kg)" : "Second weight: loaded truck, gross (kg)"} value={second} onChangeText={(v) => setSecond(v.replace(/\D/g, ""))} keyboardType="number-pad" />
+      {!isIn ? <SoldFrom D={D} value={batchId} onChange={setBatchId} /> : null}
       {net != null ? <T bold style={{ fontSize: 18, color: net > 0 ? C.ok : C.red }}>Net {kg(net)}</T> : null}
       <Btn title="Weigh out" onPress={submit} busy={busy} />
     </Screen>
