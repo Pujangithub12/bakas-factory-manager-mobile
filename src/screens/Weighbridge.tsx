@@ -6,7 +6,7 @@ import { useAuth } from "../auth";
 import { newId, save, useData, type Data } from "../store";
 import { requestDays, useSyncState } from "../sync";
 import { TabScreen } from "../tabs";
-import { activeBatch, batchCode, batchMaterial, batchState, batchTickets, fillingBatch, nextChallan, num, saleBatches, suggestYard, ticketNet, yardBatchName } from "../rules";
+import { activeBatch, batchCode, batchMaterial, batchState, batchTickets, fillingBatch, mayEditTicket, nextChallan, num, saleBatches, suggestYard, ticketChanges, ticketForm, ticketNet, yardBatchName, type TicketForm } from "../rules";
 import { fmtDateTime, fmtTime, nowIso, productionDayStart, shiftWindow, type Row as R } from "../time";
 
 const kg = (n: number | null) => (n == null ? "-" : `${n.toLocaleString("en-US")} kg`);
@@ -47,6 +47,8 @@ function BigAction({ title, icon, onPress }: { title: string; icon: IconName; on
 /** Trucks that have had their first weight and wait for the second. */
 function TrucksBody() {
   const nav = useNavigation<any>();
+  const { session, roles } = useAuth();
+  const canEdit = (t: R) => mayEditTicket(roles, session?.person.id ?? "", t);
   const { D, party, mat, onBridge, done } = useWeighData();
   const filling = D.yard.filter((y) => fillingBatch(D, y.id)).length;
 
@@ -80,7 +82,10 @@ function TrucksBody() {
               {t.direction === "in" ? (batch ? ` · unloading at ${batchCode(D, batch)}` : "") : ` · ${t.challan_no}${t.batch_id ? ` · from ${yardBatchName(D, t.batch_id) ?? "-"}` : ""}`}
             </T>
             <Sub>Serial #{t.wbsn} · {t.direction === "in" ? "gross" : "empty truck"}</Sub>
-            <Btn title="Weigh out" onPress={() => nav.navigate("WeighOut", { ticketId: t.id })} />
+            <Row style={{ gap: 8 }}>
+              <View style={{ flex: 1 }}><Btn title="Weigh out" onPress={() => nav.navigate("WeighOut", { ticketId: t.id })} /></View>
+              {canEdit(t) ? <Btn kind="ghost" title="Edit" onPress={() => nav.navigate("EditTicket", { ticketId: t.id })} /> : null}
+            </Row>
           </Card>
         );
       })}
@@ -91,7 +96,7 @@ function TrucksBody() {
         <Card key={t.id}>
           <Row><T bold>{t.vehicle_no}</T>{kindBadge(t)}<Spacer /><T bold>{kg(ticketNet(t))}</T></Row>
           <Sub>{mat(t)} · {party(t)} · #{t.wbsn}{t.challan_no ? ` · ${t.challan_no}` : ""}{t.direction === "out" && yardBatchName(D, t.batch_id) ? ` · from ${yardBatchName(D, t.batch_id)}` : ""}</Sub>
-          <Sub>{fmtDateTime(t.second_at)}</Sub>
+          <Row><Sub>{fmtDateTime(t.second_at)}</Sub><Spacer />{canEdit(t) ? <Btn small kind="ghost" title="Edit" onPress={() => nav.navigate("EditTicket", { ticketId: t.id })} /> : null}</Row>
         </Card>
       ))}
     </>
@@ -412,6 +417,68 @@ export function WeighOut() {
       {!isIn ? <SoldFrom D={D} value={batchId} onChange={setBatchId} /> : null}
       {net != null ? <T bold style={{ fontSize: 18, color: net > 0 ? C.ok : C.red }}>Net {kg(net)}</T> : null}
       <Btn title="Weigh out" onPress={submit} busy={busy} />
+    </Screen>
+  );
+}
+
+/** Correct a weighbridge entry: by whoever entered or weighed it out, or management and the accountant. */
+export function EditTicket() {
+  const nav = useNavigation<any>();
+  const { params } = useRoute<any>();
+  const D = useData();
+  const t = D.weigh_ticket.find((x) => x.id === params.ticketId);
+  const [f, setF] = useState<TicketForm | null>(() => (t ? ticketForm(t) : null));
+  const { busy, run } = useAction();
+  if (!t || !f) return <Screen><Empty text="Ticket not found." /></Screen>;
+  const set = (k: keyof TicketForm) => (v: string | null) => setF((x) => (x ? { ...x, [k]: v ?? "" } : x));
+  const digits = (k: keyof TicketForm) => (v: string) => set(k)(v.replace(/\D/g, ""));
+  const isIn = t.direction === "in";
+  const done = t.second_kg != null;
+  const first = Number(f.first), second = Number(f.second);
+  const net = done && f.first && f.second ? (isIn ? first - second : second - first) : null;
+  const submit = () =>
+    run(async () => {
+      await save({ table: "weigh_ticket", row: ticketChanges(D, t, f) });
+      nav.goBack();
+    });
+  return (
+    <Screen>
+      <H>Edit #{t.wbsn}</H>
+      <Sub>{isIn ? "Truck in" : "Sale"} entered {fmtDateTime(t.first_at)}{done ? `, weighed out ${fmtDateTime(t.second_at)}` : ", not weighed out yet"}.</Sub>
+      <Field label="Weighbridge serial no." value={f.wbsn} onChangeText={digits("wbsn")} keyboardType="number-pad" />
+      <Field label="Vehicle no." value={f.vehicleNo} onChangeText={set("vehicleNo")} autoCapitalize="characters" />
+      <Chips value={f.vehicleType || null} onChange={set("vehicleType")} options={["Truck", "Tractor", "Trailer", "Other"].map((v) => ({ key: v, label: v }))} />
+      <Field label="Driver name (optional)" value={f.driver} onChangeText={set("driver")} autoCapitalize="words" />
+      <Field label="Driver contact (optional)" value={f.contact} onChangeText={set("contact")} keyboardType="phone-pad" />
+      <SectionTitle>{isIn ? "Supplier" : "Buyer"}</SectionTitle>
+      <Chips value={f.partyId || null} onChange={set("partyId")} options={[...(isIn ? D.supplier : D.buyer)].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ key: s.id, label: s.name }))} />
+      <SectionTitle>{isIn ? "Material" : "Product"}</SectionTitle>
+      <Chips value={f.materialId || null} onChange={set("materialId")} options={D.material.filter((m) => (m.kind === "Raw") === isIn).map((m) => ({ key: m.id, label: m.name }))} />
+      <Field label={isIn ? "First weight: gross (kg)" : "First weight: empty truck (kg)"} value={f.first} onChangeText={digits("first")} keyboardType="number-pad" />
+      {done ? <Field label={isIn ? "Second weight: empty truck (kg)" : "Second weight: loaded truck (kg)"} value={f.second} onChangeText={digits("second")} keyboardType="number-pad" /> : null}
+      {net != null ? <T bold style={{ fontSize: 18, color: net > 0 ? C.ok : C.red }}>Net {kg(net)}</T> : null}
+      {isIn ? (
+        <>
+          <SectionTitle>Moisture with the pins (%)</SectionTitle>
+          <Row>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={{ flex: 1 }}>
+                <Field label={String(i + 1)} value={f.moisture[i]} onChangeText={(v) => setF((x) => { if (!x) return x; const m = [...x.moisture] as TicketForm["moisture"]; m[i] = v; return { ...x, moisture: m }; })} keyboardType="decimal-pad" />
+              </View>
+            ))}
+          </Row>
+          <Field label="Collected area (optional)" value={f.area} onChangeText={set("area")} />
+          <Sub>Unloaded at {yardBatchName(D, t.batch_id) ?? "-"} (not changed here).</Sub>
+        </>
+      ) : (
+        <>
+          <Field label="Challan no." value={f.challan} onChangeText={set("challan")} autoCapitalize="characters" />
+          <Field label="Buyer's P.O. no. (optional)" value={f.po} onChangeText={set("po")} />
+          <SoldFrom D={D} value={f.batchId || null} onChange={set("batchId")} />
+        </>
+      )}
+      <Field label="Remarks (optional)" value={f.remarks} onChangeText={set("remarks")} multiline />
+      <Btn title="Save changes" onPress={submit} busy={busy} />
     </Screen>
   );
 }

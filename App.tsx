@@ -19,7 +19,7 @@ import Home, { Me, SyncStatus } from "./src/screens/Home";
 import Gate, { GateToday, Register } from "./src/screens/Gate";
 import Crew, { CorrectWorker, CrewMachines, CrewVehicles, SetPin } from "./src/screens/Crew";
 import MyMachines, { Machine, ReportProblem, YardFeed } from "./src/screens/Machines";
-import Weighbridge, { BagCount, Trucks, TruckIn, TruckOut, WeighOut, YardsTab } from "./src/screens/Weighbridge";
+import Weighbridge, { BagCount, EditTicket, Trucks, TruckIn, TruckOut, WeighOut, YardsTab } from "./src/screens/Weighbridge";
 import Jobs, { Job } from "./src/screens/Jobs";
 import Floor from "./src/screens/Floor";
 import { Detail } from "./src/screens/Dashboard";
@@ -184,6 +184,7 @@ function Root() {
         <Stack.Screen name="TruckIn" component={TruckIn} options={{ title: "Truck in" }} />
         <Stack.Screen name="TruckOut" component={TruckOut} options={{ title: "Truck out" }} />
         <Stack.Screen name="WeighOut" component={WeighOut} options={{ title: "Weigh out" }} />
+        <Stack.Screen name="EditTicket" component={EditTicket} options={{ title: "Edit entry" }} />
         <Stack.Screen name="BagCount" component={BagCount} options={{ title: "Bag count" }} />
         <Stack.Screen name="PowerReading" component={PowerReading} options={{ title: "Meter reading" }} />
         <Stack.Screen name="PaymentForm" component={PaymentForm} options={{ title: "Payment" }} />
