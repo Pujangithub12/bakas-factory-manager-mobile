@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { requestDays } from "../sync";
 import { useData } from "../store";
 import { personName } from "../rules";
-import { lastMeter, openSession, vehStats } from "../vehicles";
+import { lastMeter, openSession, vehStats, meterOf } from "../vehicles";
 import { DAY, fmtTime, productionDayStart } from "../time";
 import { TabScreen } from "../tabs";
 import { FuelPanel, StopPanel } from "./DriverVehicle";
@@ -67,9 +67,9 @@ export default function Fleet() {
               </Row>
               {open ? <Sub>{open.job ? `${open.job} · ` : ""}since {fmtTime(open.started_at)} · {personName(D, open.driver_id)}</Sub> : null}
               <Row style={{ gap: 12 }}>
-                <Kv label="Hour meter" value={meter != null ? `${h1(meter)} h` : "-"} />
-                <Kv label="7 days" value={`${h1(st.hrs)} h · ${Math.round(st.lit)} L`} />
-                <Kv label="Diesel use" value={st.lph != null ? `${h1(st.lph)} L/h` : "-"} />
+                <Kv label={meterOf(x).name} value={meter != null ? meterOf(x).amount(meter) : "-"} />
+                <Kv label="7 days" value={`${meterOf(x).amount(st.hrs)} · ${Math.round(st.lit)} L`} />
+                <Kv label="Diesel use" value={meterOf(x).use(st.lph) ?? "-"} />
               </Row>
               <Row style={{ gap: 10 }}>
                 <View style={{ flex: 1 }}><Btn small title="Add diesel" onPress={() => { setSel(x.id); setPanel("fuel"); }} /></View>

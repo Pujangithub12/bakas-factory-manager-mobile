@@ -5,6 +5,7 @@ import { Badge, Btn, C, Card, Empty, F, Field, Icon, Pill, Row, ScreenHeader, Se
 import { useAuth } from "../auth";
 import { requestDays } from "../sync";
 import { newId, save, useData } from "../store";
+import { meterOf, meterOfId } from "../vehicles";
 import { onSiteMap, personName } from "../rules";
 import { DAY, fmtTime, nowIso, productionDayStart } from "../time";
 
@@ -119,7 +120,7 @@ export default function DriverVehicle() {
       at: ms(x.started_at),
       left: `${fmtTime(x.started_at)}-${x.stopped_at ? fmtTime(x.stopped_at) : "now"}`,
       mid: x.job ? `${vname(x.vehicle_id)} · ${x.job}` : vname(x.vehicle_id),
-      right: x.meter_end != null ? `${h1(Number(x.meter_end) - Number(x.meter_start))} h` : "working",
+      right: x.meter_end != null ? meterOfId(D, x.vehicle_id).amount(Number(x.meter_end) - Number(x.meter_start)) : "working",
     })),
     ...D.diesel_fill.filter((f) => f.by === me && ms(f.at) >= t0).map((f) => ({
       id: f.id as string,
@@ -160,8 +161,8 @@ export default function DriverVehicle() {
           {os ? <Text style={{ color: C.sub, fontSize: 15 }}>{os.job ? `${os.job} · ` : ""}since {fmtTime(os.started_at)} · {personName(D, os.driver_id)}</Text> : null}
 
           <View style={{ flexDirection: "row", gap: 12, marginTop: 4 }}>
-            <Kv label="Hour meter" value={last != null ? `${h1(last)} h` : "-"} />
-            <Kv label="Diesel use, 30 days" value={rate ? `${h1(rate)} L per hour` : "not enough fills"} />
+            <Kv label={meterOf(v).name} value={last != null ? meterOf(v).amount(last) : "-"} />
+            <Kv label="Diesel use, 30 days" value={meterOf(v).use(rate) ?? "not enough fills"} />
           </View>
 
           {lockedBy ? (
@@ -221,6 +222,7 @@ function StartPanel({ v, me, last, onDone }: { v: any; me: string; last: number 
   // What the vehicle is being used for, in the driver's own words. Saved in the session's `job` column.
   const [description, setDescription] = useState("");
   const { busy, run } = useAction();
+  const M = meterOf(v);
   // The meter only goes up: warn as soon as the typed number is below the last reading.
   const typed = dec(meter);
   const tooLow = last != null && typed != null && typed < last;
@@ -228,7 +230,7 @@ function StartPanel({ v, me, last, onDone }: { v: any; me: string; last: number 
   const go = () =>
     run(async () => {
       const m = dec(meter);
-      if (m == null) throw new Error("Enter the hour meter reading.");
+      if (m == null) throw new Error(`Enter the ${M.name.toLowerCase()} reading.`);
       if (last != null && m < last) throw new Error(`The meter cannot be below the last reading (${h1(last)}).`);
       await save({
         table: "vehicle_session",
@@ -239,8 +241,8 @@ function StartPanel({ v, me, last, onDone }: { v: any; me: string; last: number 
 
   return (
     <>
-      <Field label="HOUR METER NOW" value={meter} onChangeText={setMeter} keyboardType="decimal-pad" />
-      {last != null ? <Sub>{h1(last)} or more (last reading {h1(last)} h)</Sub> : null}
+      <Field label={`${M.name.toUpperCase()} NOW`} value={meter} onChangeText={setMeter} keyboardType="decimal-pad" />
+      {last != null ? <Sub>{h1(last)} or more (last reading {M.amount(last)})</Sub> : null}
       {tooLow ? <Text style={{ color: C.red, fontWeight: "600", marginTop: 4 }}>Too low: the meter only goes up. Enter {h1(last!)} or more.</Text> : null}
       <Field label="DESCRIPTION (OPTIONAL)" value={description} onChangeText={setDescription} multiline />
       <SheetButtons onCancel={onDone}><Btn title="Start work" onPress={go} busy={busy} /></SheetButtons>
@@ -253,10 +255,11 @@ export function StopPanel({ os, onDone }: { os: any; onDone: () => void }) {
   const { busy, run } = useAction();
   const start = Number(os.meter_start);
   const m = dec(meter);
+  const M = meterOfId(useData(), os.vehicle_id);
 
   const go = () =>
     run(async () => {
-      if (m == null) throw new Error("Enter the hour meter reading.");
+      if (m == null) throw new Error(`Enter the ${M.name.toLowerCase()} reading.`);
       if (m < start) throw new Error(`The meter cannot be below the start reading (${h1(start)}).`);
       await save({ table: "vehicle_session", row: { id: os.id, stopped_at: nowIso(), meter_end: m } });
       onDone();
@@ -264,10 +267,10 @@ export function StopPanel({ os, onDone }: { os: any; onDone: () => void }) {
 
   return (
     <>
-      <Sub>Started {fmtTime(os.started_at)} at {start.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h</Sub>
-      <Field label="HOUR METER NOW" value={meter} onChangeText={setMeter} keyboardType="decimal-pad" />
+      <Sub>Started {fmtTime(os.started_at)} at {M.amount(start)}</Sub>
+      <Field label={`${M.name.toUpperCase()} NOW`} value={meter} onChangeText={setMeter} keyboardType="decimal-pad" />
       <View style={{ backgroundColor: C.amberSoft, borderRadius: 12, padding: 14 }}>
-        <Text style={{ color: C.ink, fontSize: 15 }}>{m != null ? `${h1(m - start)} hours worked.` : "Enter the reading to see hours worked."}</Text>
+        <Text style={{ color: C.ink, fontSize: 15 }}>{m != null ? `${h1(m - start)} ${M.worked}.` : `Enter the reading to see ${M.worked}.`}</Text>
       </View>
       <SheetButtons onCancel={onDone}><Btn title="Stop work" kind="danger" onPress={go} busy={busy} /></SheetButtons>
     </>
@@ -278,13 +281,14 @@ export function FuelPanel({ v, me, last, onDone }: { v: any; me: string; last: n
   const [litres, setLitres] = useState("");
   const [meter, setMeter] = useState(last != null ? String(last) : "");
   const { busy, run } = useAction();
+  const M = meterOf(v);
 
   const go = () =>
     run(async () => {
       const l = dec(litres);
       const m = dec(meter);
       if (l == null || l <= 0 || l > 500) throw new Error("Enter the litres filled (1 to 500).");
-      if (m == null) throw new Error("Enter the hour meter reading.");
+      if (m == null) throw new Error(`Enter the ${M.name.toLowerCase()} reading.`);
       if (last != null && m < last) throw new Error(`The meter cannot be below the last reading (${h1(last)}).`);
       await save({ table: "diesel_fill", row: { id: newId(), vehicle_id: v.id, at: nowIso(), litres: Math.round(l), meter: m, by: me } });
       onDone();
@@ -292,9 +296,9 @@ export function FuelPanel({ v, me, last, onDone }: { v: any; me: string; last: n
 
   return (
     <>
-      <Sub>Write it down at every fill so diesel use per hour can be worked out.</Sub>
+      <Sub>Write it down at every fill so diesel use can be worked out.</Sub>
       <Field label="LITRES FILLED" value={litres} onChangeText={setLitres} keyboardType="number-pad" />
-      <Field label="HOUR METER AT THE FILL" value={meter} onChangeText={setMeter} keyboardType="decimal-pad" />
+      <Field label={`${M.name.toUpperCase()} AT THE FILL`} value={meter} onChangeText={setMeter} keyboardType="decimal-pad" />
       <SheetButtons onCancel={onDone}><Btn title="Save fill" onPress={go} busy={busy} /></SheetButtons>
     </>
   );

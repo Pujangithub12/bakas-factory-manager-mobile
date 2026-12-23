@@ -6,6 +6,7 @@ import { useAuth } from "../auth";
 import { useData } from "../store";
 import { requestDays } from "../sync";
 import { DAY, fmtTime, productionDayStart } from "../time";
+import { meterOfId } from "../vehicles";
 
 const ms = (v: any) => new Date(v).getTime();
 const h1 = (n: number) => n.toFixed(1);
@@ -34,7 +35,7 @@ export default function DriverHistory() {
         at: ms(x.started_at),
         left: `${fmtTime(x.started_at)}-${x.stopped_at ? fmtTime(x.stopped_at) : "now"}`,
         mid: vname(x.vehicle_id),
-        right: x.meter_end != null ? `${h1(Number(x.meter_end) - Number(x.meter_start))} h` : "working",
+        right: x.meter_end != null ? meterOfId(D, x.vehicle_id).amount(Number(x.meter_end) - Number(x.meter_start)) : "working",
       })),
       ...D.diesel_fill.filter((f) => f.by === me && ms(f.at) >= a && ms(f.at) < b).map((f) => ({
         id: f.id as string,

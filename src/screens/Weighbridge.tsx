@@ -6,7 +6,7 @@ import { useAuth } from "../auth";
 import { newId, save, useData, type Data } from "../store";
 import { requestDays, useSyncState } from "../sync";
 import { TabScreen } from "../tabs";
-import { activeBatch, batchCode, batchMaterial, batchState, batchTickets, fillingBatch, mayEditTicket, nextChallan, num, saleBatches, suggestYard, ticketChanges, ticketForm, ticketNet, yardBatchName, type TicketForm } from "../rules";
+import { activeBatch, batchCode, batchMaterial, batchState, batchTickets, fillingBatch, mayEditTicket, nextChallan, TICKET_LATE_TEXT, ticketLocked, num, saleBatches, suggestYard, ticketChanges, ticketForm, ticketNet, yardBatchName, type TicketForm } from "../rules";
 import { fmtDateTime, fmtTime, nowIso, productionDayStart, shiftWindow, type Row as R } from "../time";
 
 const kg = (n: number | null) => (n == null ? "-" : `${n.toLocaleString("en-US")} kg`);
@@ -49,6 +49,16 @@ function TrucksBody() {
   const nav = useNavigation<any>();
   const { session, roles } = useAuth();
   const canEdit = (t: R) => mayEditTicket(roles, session?.person.id ?? "", t);
+  // After 3 hours the button stays, greyed out, with the reason beside it; the Owner can still edit.
+  const editBtn = (t: R, small?: boolean) =>
+    !canEdit(t) ? null : ticketLocked(roles, t) ? (
+      <View style={{ alignItems: "flex-end" }}>
+        <Btn small={small} kind="ghost" title="Edit" disabled onPress={() => {}} />
+        <Sub style={{ fontSize: 11 }}>{TICKET_LATE_TEXT}</Sub>
+      </View>
+    ) : (
+      <Btn small={small} kind="ghost" title="Edit" onPress={() => nav.navigate("EditTicket", { ticketId: t.id })} />
+    );
   const { D, party, mat, onBridge, done } = useWeighData();
   const filling = D.yard.filter((y) => fillingBatch(D, y.id)).length;
 
@@ -84,7 +94,7 @@ function TrucksBody() {
             <Sub>Serial #{t.wbsn} · {t.direction === "in" ? "gross" : "empty truck"}</Sub>
             <Row style={{ gap: 8 }}>
               <View style={{ flex: 1 }}><Btn title="Weigh out" onPress={() => nav.navigate("WeighOut", { ticketId: t.id })} /></View>
-              {canEdit(t) ? <Btn kind="ghost" title="Edit" onPress={() => nav.navigate("EditTicket", { ticketId: t.id })} /> : null}
+              {editBtn(t)}
             </Row>
           </Card>
         );
@@ -96,7 +106,7 @@ function TrucksBody() {
         <Card key={t.id}>
           <Row><T bold>{t.vehicle_no}</T>{kindBadge(t)}<Spacer /><T bold>{kg(ticketNet(t))}</T></Row>
           <Sub>{mat(t)} · {party(t)} · #{t.wbsn}{t.challan_no ? ` · ${t.challan_no}` : ""}{t.direction === "out" && yardBatchName(D, t.batch_id) ? ` · from ${yardBatchName(D, t.batch_id)}` : ""}</Sub>
-          <Row><Sub>{fmtDateTime(t.second_at)}</Sub><Spacer />{canEdit(t) ? <Btn small kind="ghost" title="Edit" onPress={() => nav.navigate("EditTicket", { ticketId: t.id })} /> : null}</Row>
+          <Row><Sub>{fmtDateTime(t.second_at)}</Sub><Spacer />{editBtn(t, true)}</Row>
         </Card>
       ))}
     </>
