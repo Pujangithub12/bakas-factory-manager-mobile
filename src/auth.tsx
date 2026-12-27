@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import { api, OfflineError } from "./api";
@@ -6,7 +7,7 @@ import { kvGet, kvSet, useData } from "./store";
 import { configureSync, startAutoSync, syncNow } from "./sync";
 import { locationSignedIn } from "./location";
 import { hasRole } from "./rules";
-import { HOUR } from "./time";
+import { HOUR, SESSION_HOURS } from "./time";
 import { withSameAs } from "./roles";
 import { SECURE, assertNotLocked, checkPin, hashPin, pinFailed, pinOk } from "./pinvault";
 import { pickMode, modesOf } from "./modes";
@@ -15,6 +16,29 @@ export type Session = { person: { id: string; full_name: string }; token: string
 // `hash` is a bcrypt hash of the PIN. Older installs stored a salted SHA-256 (with `salt`): still read, and upgraded on the next good PIN.
 type Known = { name: string; hash: string; token: string; roles: string[]; salt?: string };
 export type PersonOption = { id: string; full_name: string; role?: string | null; roles?: string[] };
+
+/**
+ * The sign-in that is open now, kept in secure storage so it survives the app being closed or the phone stopping it.
+ * It lasts SESSION_HOURS from the moment the PIN was entered; after that the person is signed out and asked again.
+ */
+const OPEN_KEY = "open_session";
+type OpenSession = Session & { at: number };
+const SESSION_MS = SESSION_HOURS * HOUR;
+/** Still inside the 8 hours? A clock that went backwards counts as expired. */
+const stillOpen = (at: number) => {
+  const age = Date.now() - at;
+  return age >= 0 && age < SESSION_MS;
+};
+async function readOpen(): Promise<OpenSession | null> {
+  try {
+    const v = await SecureStore.getItemAsync(OPEN_KEY, SECURE);
+    return v ? (JSON.parse(v) as OpenSession) : null;
+  } catch {
+    return null;
+  }
+}
+const saveOpen = (s: OpenSession) => SecureStore.setItemAsync(OPEN_KEY, JSON.stringify(s), SECURE).catch(() => {});
+const clearOpen = () => SecureStore.deleteItemAsync(OPEN_KEY, SECURE).catch(() => {});
 
 const knownKey = (id: string) => `known_${id}`;
 const readKnown = async (id: string): Promise<Known | null> => {
@@ -115,14 +139,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const D = useData();
 
+  /** When the open sign-in began (ms), and whether it was picked up again on opening the app rather than a new PIN. */
+  const startedAt = useRef(0);
+  const restored = useRef(false);
+
   useEffect(() => {
-    // Nobody is signed in when the app opens: the PIN is asked every time, so a phone that is lost or
-    // handed to someone else never opens on the last person's screens. (Offline sign-in still works for
-    // people who have signed in on this phone before: it checks the PIN against what is stored here.)
+    // A sign-in lasts SESSION_HOURS. Opening the app inside that time carries on as the same person;
+    // after it, nobody is signed in and the PIN is asked. (Offline sign-in still works for people who
+    // have signed in on this phone before: it checks the PIN against what is stored here.)
     (async () => {
-      await kvSet("current_person", "");
+      const o = await readOpen();
+      if (o && o.person?.id && o.token && stillOpen(o.at)) {
+        startedAt.current = o.at;
+        restored.current = true;
+        await kvSet("current_person", o.person.id);
+        setPreferred((await kvGet(`active_role_${o.person.id}`).catch(() => null)) || null);
+        setSession({ person: o.person, token: o.token, roles: o.roles });
+      } else {
+        await clearOpen();
+        await kvSet("current_person", "");
+      }
       setReady(true);
     })();
+  }, []);
+
+  /** Open a sign-in that has just been checked: the 8 hours start now. */
+  const open = useCallback((s: Session) => {
+    startedAt.current = Date.now();
+    restored.current = false;
+    void saveOpen({ ...s, at: startedAt.current });
+    setSession(s);
   }, []);
 
   // What this person may do now: their roles from the latest sync, plus the engineer
@@ -161,8 +207,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const s = sessionRef.current;
       return s ? { token: s.token, days: hasRole(rolesRef.current, "Owner", "Manager") ? 30 : 3, personId: s.person.id } : null;
     });
-    // The PIN is asked every time the app opens, so this is a sign-in: note where the phone is.
-    void locationSignedIn(session?.person.id ?? null);
+    // A new sign-in with the PIN: note where the phone is. Not when the app reopens inside the 8 hours.
+    if (restored.current) restored.current = false;
+    else void locationSignedIn(session?.person.id ?? null);
     if (!session) return;
     return startAutoSync();
   }, [session?.person.id]);
@@ -181,7 +228,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const startSession = useCallback(async (r: Login, pin: string, role?: string) => {
     await kvSet("current_person", r.person.id);
     await choose(r.person.id, role);
-    setSession({ person: r.person, token: r.token, roles: r.roles });
+    open({ person: r.person, token: r.token, roles: r.roles });
     // The server has already checked the PIN. Keep a hash of it and the token in secure storage for signing in with no signal.
     // This waits a moment so the first screens draw first. If it fails, offline sign-in just waits for the next online one.
     setTimeout(() => void (async () => {
@@ -190,7 +237,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await kvSet("known_index", JSON.stringify([...index, { id: r.person.id, name: r.person.full_name, roles: r.roles }]));
       await pinOk(`p_${r.person.id}`);
     })().catch(() => {}), 1500);
-  }, [choose]);
+  }, [choose, open]);
 
   const setupOwner = useCallback(async (fullName: string, pin: string, email?: string) => {
     const r = await api<Login>("/auth/setup", { body: { full_name: fullName, pin, ...(email ? { email } : {}) } });
@@ -215,13 +262,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await pinOk(`r_${role}`);
         await kvSet("current_person", c.id);
         await choose(c.id, role);
-        setSession({ person: { id: c.id, full_name: known.name }, token: known.token, roles: known.roles });
+        open({ person: { id: c.id, full_name: known.name }, token: known.token, roles: known.roles });
         return;
       }
     }
     await pinFailed(`r_${role}`);
     throw new Error("Wrong PIN");
-  }, [startSession]);
+  }, [startSession, choose, open]);
 
   const signIn = useCallback(async (person: PersonOption, pin: string, role?: string) => {
     const known = await readKnown(person.id);
@@ -244,14 +291,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await kvSet("current_person", person.id);
     await choose(person.id, role);
-    setSession(s);
-  }, [startSession]);
+    open(s);
+  }, [startSession, choose, open]);
 
   const signOut = useCallback(async () => {
+    await clearOpen();
     await kvSet("current_person", "");
     setPreferred(null);
     setSession(null);
   }, []);
+
+  // Sign out on its own once the 8 hours are up: checked every minute and whenever the app comes back to the screen
+  // (timers do not run while the phone has the app in the background).
+  useEffect(() => {
+    if (!session) return;
+    let done = false;
+    const check = () => {
+      if (done || stillOpen(startedAt.current)) return;
+      done = true;
+      void (async () => {
+        // Try to send waiting entries first. Any that cannot go stay on the phone until this person signs in again.
+        await Promise.race([syncNow().catch(() => {}), new Promise((r) => setTimeout(r, 10_000))]);
+        await signOut();
+        Alert.alert("Signed out", `You were signed in for ${SESSION_HOURS} hours. Enter your PIN to carry on.`);
+      })();
+    };
+    check();
+    const timer = setInterval(check, 60_000);
+    const sub = AppState.addEventListener("change", (st) => st === "active" && check());
+    return () => {
+      done = true;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [session?.person.id, signOut]);
 
   if (!ready) return null;
   return <AuthCtx.Provider value={{ session, roles: rights, signIn, signInRole, setupOwner, signOut, activeRole, modes, setActiveRole }}>{children}</AuthCtx.Provider>;

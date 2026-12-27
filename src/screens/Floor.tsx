@@ -7,6 +7,7 @@ import { useData } from "../store";
 import { lastReading, machineAlerts, machineStatus, onSiteMap, openJobs, personName } from "../rules";
 import { lastPower } from "../money";
 import { AlertsBanner } from "./Overview";
+import { ProductionCard } from "./Production";
 import { shiftWindow } from "../time";
 import { fmtDayTime, fmtTime, MIN } from "../time";
 
@@ -79,6 +80,7 @@ export default function Floor() {
       {route.name === "Machines" || route.name === "FloorHome" ? null : <H>Floor</H>}
       <Sub>{running} of {machines.length} machines running · {onSiteMap(D).size} people on site</Sub>
       <AlertsBanner />
+      <ProductionCard />
       <Card onPress={() => nav.navigate("PowerReading")} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, backgroundColor: !lp || nowMs - new Date(lp.at).getTime() > 75 * 60_000 ? C.amberSoft : C.card }}>
         <Icon name="speedometer-outline" size={24} color={C.green} />
         <View style={{ flex: 1 }}>

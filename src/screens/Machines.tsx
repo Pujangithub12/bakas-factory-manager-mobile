@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { ProductionCard } from "./Production";
 import { Screen, H, Sub, Card, T, Text, Badge, Row, Btn, Field, SectionTitle, Chips, YesNo, Check, Sheet, say, useAction, Empty, C, F, Spacer, ScreenHeader, Pill, Tile, StatusDot, initialsOf, Icon } from "../ui";
 import { useAuth } from "../auth";
 import { newId, save, useData, type Data } from "../store";
@@ -75,6 +76,7 @@ export default function MyMachines() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }} keyboardShouldPersistTaps="handled">
         <MachineSwitch />
         <GateBanner />
+        <ProductionCard />
         {current ? <MachineBody machineId={current.id} /> : <Empty text="You are not set up on any machine yet. The engineer ticks your machines." />}
       </ScrollView>
     </View>
