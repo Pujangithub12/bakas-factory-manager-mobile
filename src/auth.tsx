@@ -254,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // No signal: only people who signed in on this phone before can get in, checked against what is stored here.
     const candidates = (await readIndex()).filter((k) => k.roles.includes(role));
-    if (candidates.length === 0) throw new Error("No signal. Sign in once with signal before using this phone offline.");
+    if (candidates.length === 0) throw new Error("Cannot reach the server. Check the internet and try again.");
     await assertNotLocked(`r_${role}`);
     for (const c of candidates) {
       const known = await readKnown(c.id);
@@ -280,7 +280,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       if (!(e instanceof OfflineError)) throw e;
       // No signal: allowed only if this person has signed in on this phone before.
-      if (!known) throw new Error("No signal. Sign in once with signal before using this phone offline.");
+      if (!known) throw new Error("Cannot reach the server. Check the internet and try again.");
       await assertNotLocked(`p_${person.id}`);
       if (!(await pinMatches(person.id, known, pin))) {
         await pinFailed(`p_${person.id}`);

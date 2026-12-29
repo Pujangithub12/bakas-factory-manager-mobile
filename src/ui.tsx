@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View, type KeyboardTypeOptions, type TextProps, type ViewStyle } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View, type KeyboardTypeOptions, type TextProps, type ViewStyle } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -280,7 +280,8 @@ export function Select({ value, options, onChange, placeholder = "Choose...", ti
  * A number pad with dots, for the 6-digit PIN. Calls onComplete when the last digit is entered; if that
  * returns an error message it is shown and the PIN is cleared so the person can try again.
  */
-export function PinPad({ length = 6, onComplete, disabled }: { length?: number; onComplete: (pin: string) => Promise<string | void> | string | void; disabled?: boolean }) {
+/** `busyText` shows with a spinner while the PIN is being checked. */
+export function PinPad({ length = 6, onComplete, disabled, busyText = "Please wait..." }: { length?: number; onComplete: (pin: string) => Promise<string | void> | string | void; disabled?: boolean; busyText?: string }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -317,7 +318,14 @@ export function PinPad({ length = 6, onComplete, disabled }: { length?: number; 
           <View key={i} style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: error ? C.red : C.ink, backgroundColor: i < pin.length ? (error ? C.red : C.ink) : "transparent" }} />
         ))}
       </View>
-      <Text style={{ color: C.red, minHeight: 20, textAlign: "center", fontWeight: "600" }}>{error}</Text>
+      {busy ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 20 }}>
+          <ActivityIndicator size="small" color={C.green} />
+          <Text style={{ color: C.sub, fontWeight: "600" }}>{busyText}</Text>
+        </View>
+      ) : (
+        <Text style={{ color: C.red, minHeight: 20, textAlign: "center", fontWeight: "600" }}>{error}</Text>
+      )}
       <View style={{ width: "100%", maxWidth: 380, gap: 12 }}>
         {[["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]].map((row, r) => (
           <View key={r} style={{ flexDirection: "row", gap: 12 }}>{row.map((d) => key(d, () => press(d)))}</View>

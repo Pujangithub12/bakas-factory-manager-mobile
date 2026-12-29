@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { BackHandler, Image, Linking, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, BackHandler, Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Text, Field, Btn, Card, Badge, Row, C, F, Icon, IconTile, PinPad } from "../ui";
-import { cachedSignIn, isKnownOnDevice, loadPeople, loadRoles, loadStatus, roleKnownOnDevice, useAuth, type PersonOption, type RoleCount } from "../auth";
+import { cachedSignIn, loadPeople, loadRoles, loadStatus, useAuth, type PersonOption, type RoleCount } from "../auth";
 import { SIGN_IN_FOOTER, SIGN_IN_ROLES, roleInfo } from "../roles";
 import { api, ApiError } from "../api";
 
@@ -32,9 +32,7 @@ export default function SignIn() {
   const { signIn, setupOwner } = useAuth();
   const [mode, setMode] = useState<"loading" | "setup" | "pick" | "people" | "pin" | "forgot" | "reset">("loading");
   const [roles, setRoles] = useState<RoleCount[]>([]);
-  const [known, setKnown] = useState<Record<string, boolean>>({});
   const [people, setPeople] = useState<PersonOption[]>([]);
-  const [knownPeople, setKnownPeople] = useState<Record<string, boolean>>({});
   const [offline, setOffline] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const [person, setPerson] = useState<PersonOption | null>(null);
@@ -46,7 +44,6 @@ export default function SignIn() {
     try {
       const p = await loadPeople();
       setPeople(p.people);
-      setKnownPeople(Object.fromEntries(await Promise.all(p.people.map(async (x) => [x.id, await isKnownOnDevice(x.id)] as const))));
     } catch {
       // keep the list we already have
     }
@@ -54,13 +51,14 @@ export default function SignIn() {
 
   // Opens at once on the lists saved the last time, then refreshes them from the server behind the screen. Only a phone that
   // has never loaded them waits for the server. The three calls run together, not one after another.
+  // A slow or missing answer is not shown as "No signal": the server may only be waking up, and signing in still works
+  // (online, or with the PIN kept on this phone). A real failure shows its own message when the PIN is entered.
   const load = async () => {
     const saved = await cachedSignIn();
     setMsg("");
     if (saved) {
       setRoles(saved.roles);
       setPeople(saved.people);
-      setKnown(Object.fromEntries(await Promise.all(SIGN_IN_ROLES.map(async (role) => [role, await roleKnownOnDevice(role)] as const))));
       setMode("pick");
     } else {
       setMode("loading");
@@ -72,10 +70,8 @@ export default function SignIn() {
       setOffline(r.offline);
       if (p) {
         setPeople(p.people);
-        setKnownPeople(Object.fromEntries(await Promise.all(p.people.map(async (x) => [x.id, await isKnownOnDevice(x.id)] as const))));
       }
-      setKnown(Object.fromEntries(await Promise.all(SIGN_IN_ROLES.map(async (role) => [role, await roleKnownOnDevice(role)] as const))));
-      if (r.roles.length === 0 && r.offline) setMsg("No signal, and no one has signed in on this phone yet.");
+      if (r.roles.length === 0 && r.offline) setMsg("Cannot reach the server. Check the internet and tap Try again.");
       setMode((m) => (m === "loading" ? "pick" : m));
     } catch (e) {
       if (!saved) setMsg(e instanceof Error ? e.message : "Could not reach the server");
@@ -114,7 +110,7 @@ export default function SignIn() {
   );
 
   if (mode === "loading") {
-    return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}><Text style={{ color: C.sub }}>Connecting...</Text></SafeAreaView>;
+    return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}><ActivityIndicator size="large" color={C.green} /><Text style={{ color: C.sub, marginTop: 12 }}>Connecting...</Text></SafeAreaView>;
   }
 
   if (mode === "setup") return <OwnerSetup onDone={setupOwner} brand={<Brand />} />;
@@ -129,7 +125,6 @@ export default function SignIn() {
     return (
       <PinScreen
         label={person.full_name}
-        offline={offline}
         onBack={() => { setPerson(null); setMode("people"); }}
         onPin={(pin) => signIn(person, pin, pick).then(() => undefined)}
       />
@@ -151,7 +146,6 @@ export default function SignIn() {
             <Text style={{ fontFamily: F.head, fontSize: 44, color: C.ink, lineHeight: 48 }}>{roleInfo(pick).label}</Text>
             <Text style={{ color: C.sub, fontSize: 17 }}>Who are you?</Text>
           </View>
-          {offline ? <Badge text="No signal: only people who have signed in on this phone before" tone="warn" /> : null}
           {list.map((p) => (
             <Card key={p.id} onPress={() => { setPerson(p); setMode("pin"); }} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 18 }}>
               <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center" }}>
@@ -160,7 +154,6 @@ export default function SignIn() {
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: F.bodyBold, fontSize: 19, color: C.ink }}>{p.full_name}</Text>
               </View>
-              {offline ? <Badge text={knownPeople[p.id] ? "Ready offline" : "Needs signal"} tone={knownPeople[p.id] ? "good" : "mute"} /> : null}
             </Card>
           ))}
           {list.length === 0 ? (
@@ -183,7 +176,6 @@ export default function SignIn() {
           <Text style={{ fontFamily: F.head, fontSize: 44, color: C.ink, lineHeight: 48 }}>Sign in</Text>
           <Text style={{ color: C.sub, fontSize: 17 }}>Who is using this phone?</Text>
         </View>
-        {offline ? <Badge text="No signal: only roles that have signed in on this phone before" tone="warn" /> : null}
         {SIGN_IN_ROLES.map((role) => {
           const info = roleInfo(role);
           const empty = !offline && roles.length > 0 && countOf(role) === 0;
@@ -194,7 +186,7 @@ export default function SignIn() {
                 <Text style={{ fontFamily: F.bodyBold, fontSize: 19, color: C.ink }}>{info.label}</Text>
                 <Text style={{ color: C.sub, fontSize: 14 }}>{info.blurb}</Text>
               </View>
-              {offline ? <Badge text={known[role] ? "Ready offline" : "Needs signal"} tone={known[role] ? "good" : "mute"} /> : empty ? <Badge text="No one yet" /> : null}
+              {empty ? <Badge text="No one yet" /> : null}
             </Card>
           );
         })}
@@ -209,7 +201,7 @@ export default function SignIn() {
 }
 
 /** The PIN page: Back, the person's initial, their name, six dots and a number pad. */
-function PinScreen({ label, title, offline, onBack, onPin }: { label: string; title?: string; offline?: boolean; onBack?: () => void; onPin: (pin: string) => Promise<string | void> }) {
+function PinScreen({ label, title, onBack, onPin, busyText = "Signing in..." }: { label: string; title?: string; onBack?: () => void; onPin: (pin: string) => Promise<string | void>; busyText?: string }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
@@ -227,9 +219,8 @@ function PinScreen({ label, title, offline, onBack, onPin }: { label: string; ti
           </View>
           <Text style={{ fontFamily: F.head, fontSize: 38, color: C.ink, lineHeight: 42 }}>{label}</Text>
           <Text style={{ color: C.sub, fontSize: 17 }}>{title ?? `Enter your ${PIN_LENGTH}-digit PIN`}</Text>
-          {offline ? <Badge text="No signal" tone="warn" /> : null}
         </View>
-        <PinPad length={PIN_LENGTH} onComplete={onPin} />
+        <PinPad length={PIN_LENGTH} onComplete={onPin} busyText={busyText} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -339,6 +330,7 @@ function ResetPin({ token, onBack, onDone }: { token: string; onBack: () => void
     <PinScreen
       key={first ? "confirm" : "pin"}
       label="New PIN"
+      busyText="Saving..."
       title={first ? "Enter it again to confirm" : mismatch ? "The PINs did not match. Choose a PIN again" : `Choose a new ${PIN_LENGTH}-digit PIN`}
       onBack={first ? () => setFirst("") : onBack}
       onPin={async (pin) => {
